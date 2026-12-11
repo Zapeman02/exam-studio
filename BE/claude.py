@@ -424,12 +424,16 @@ Rules (write as the examiner would):
     if cards:
         true_false = '["True", "False"]' if (facts.get("language") or "English").lower().startswith("en") else "the words for true and false in the exam language"
         if review:
-            parts.append(f"""REVIEW: these are the lecture's current flashcards. Keep only the ones that test one of the ILOs above, are correct according to the course material and follow the rules above. List them in "keep" with the ILO each one tests. Leave the rest out: they are deleted.
+            parts.append(f"""REVIEW: these are the lecture's current flashcards. Keep a card only if all three hold:
+1. It tests one of the ILOs above.
+2. It is correct according to the course material.
+3. It is self-contained. Read only its q and options, as a student who has never seen this lecture: if they can't tell which subject, case or model it is about, it fails. A quoted one-liner or fill-in-the-blank like "The attacker exploits ___, not technology." fails because it never names the subject (social engineering). Be strict: when in doubt, leave it out.
+List the cards you keep in "keep" with the ILO each one tests. Leave the rest out: they are deleted, and you write better ones below.
 {json.dumps([{key: c.get(key) for key in ("id", "q", "o", "a", "e")} for c in existing_cards], ensure_ascii=False)}""")
             shape["keep"] = '[{"id": "L1-01", "ilo": 1}]'
         amount = f"enough new flashcards that the lecture ends up with about {cards} (kept plus new)" if review else f"about {cards} flashcards"
         parts.append(f"""FLASHCARDS: write {amount} (active recall, one fact per card).
-- A short question that reads at a glance. About a quarter true/false (o = {true_false}, true first), the rest 2–3 options. Fill-in-the-blank works well for the lecturers' one-liners.
+- A short question that reads at a glance. About a quarter true/false (o = {true_false}, true first), the rest 2–3 options. Fill-in-the-blank works well for the lecturers' one-liners, but always name the subject in the sentence (not "The attacker exploits ___, not technology." but "In social engineering, the attacker exploits ___, not technology.").
 - e: 1–2 sentences: why the answer is right, plus a memory hook or the contrast with the wrong options.
 - Do not repeat these existing cards: {json.dumps([c["q"] for c in existing_cards], ensure_ascii=False)}""")
         shape["cards"] = '[{"ilo": 1, "t": "short topic", "q": "question or statement", "o": ["option", "option", "option"], "a": 0, "e": "explanation"}]'
