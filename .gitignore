@@ -1,0 +1,7 @@
+data/
+.venv/
+Exam Studio.app/
+e2e/screenshots/
+__pycache__/
+.DS_Store
+PLAN.md

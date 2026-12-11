@@ -1,0 +1,20 @@
+#!/usr/bin/env python3
+"""Stands in for the `claude` CLI in tests: answers scan, question and flashcard prompts with fixed JSON."""
+import json
+import sys
+
+prompt = sys.stdin.read()
+if "You set up exam studying" in prompt:
+    answer = {"title": "Fake Course", "code": "FK100", "format": "mc", "questionCount": 6, "language": "English",
+              "lectures": [{"k": "L1", "title": "Intro", "files": ["lectures/L1-intro.md"], "topics": ["alpha"]}],
+              "ilos": [{"text": "Explain alpha", "lectures": ["L1"]}], "sources": ["Slides"],
+              "roles": {"lectures/L1-intro.md": "slides"}, "missing": ["examDate"]}
+elif "You write flashcards" in prompt:
+    answer = {"cards": [{"t": "alpha", "q": "Alpha is first.", "o": ["True", "False"], "a": 0, "e": "It is."}]}
+else:
+    answer = {"items": [
+        {"s": "alpha", "h": "A", "q": "Which is alpha?", "t": "s", "o": ["a", "b", "c"], "a": 0, "e": "A is alpha."},
+        {"s": "alpha", "h": "M", "q": "Match", "t": "x", "items": ["one", "two"], "o": ["1", "2", "3"], "a": [0, 1], "e": "Order."},
+        {"s": "Bad Slug", "q": "Dropped", "t": "s", "o": ["a", "b"], "a": 0, "e": "x"},
+    ]}
+print(json.dumps({"type": "result", "result": "Here it is:\n" + json.dumps(answer)}))
