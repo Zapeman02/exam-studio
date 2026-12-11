@@ -326,7 +326,7 @@ async function practice(root, sid) {
     <div class="card"><div class="cardhead"><h2>Question bank</h2><span class="muted">${o.bank.total} questions · ${o.bank.unseen} unseen · ${o.bank.usedPct} % used</span></div>
       ${bar(o.bank.usedPct, o.bank.low ? "bad" : "")}
       <p class="muted small">Claude writes new questions for the picked lectures (or all), plus reworded versions of your weak spots. It only reads the course folder.</p>
-      <div class="row"><button class="ghost" id="more">Generate more questions</button><button class="ghost" id="morecards">Generate more flashcards</button></div></div>`;
+      <div class="row"><button class="ghost" id="more">Generate more questions</button><button class="ghost" id="morecards">Generate more flashcards</button>${o.cards.unchecked ? `<button class="ghost" id="checkcards">Check ${o.cards.unchecked} flashcards against ILOs</button>` : ""}</div></div>`;
   const picked = () => $$("#lecs .on").map((b) => b.dataset.k);
   $$("#lecs .chipbtn").forEach((b) => (b.onclick = () => b.classList.toggle("on")));
   const confirmReplace = async () => !q.quiz || ask(`${q.quiz.name} is not finished. Discard it and start a new one?`, { ok: "Start new", danger: true });
@@ -335,6 +335,7 @@ async function practice(root, sid) {
   $("#cards").onclick = () => (location.hash = `#/s/${sid}/cards`);
   $("#more").onclick = () => startJob(sid, "bank-more", picked());
   $("#morecards").onclick = () => startJob(sid, "deck-more", picked());
+  if ($("#checkcards")) $("#checkcards").onclick = async () => (await ask("Claude checks the flashcards of the picked lectures (or all) against their learning outcomes, deletes the ones that don't test one, and writes new ones to fill up.", { ok: "Check flashcards", danger: true })) && startJob(sid, "deck-check", picked());
   if ($("#resume")) $("#resume").onclick = () => (location.hash = `#/s/${sid}/quiz`);
 }
 
@@ -476,7 +477,7 @@ async function deleteSession(sid) {
 
 // Claude jobs
 
-const JOB_NAMES = { scan: "Scanning course", build: "Building course", "bank-more": "New questions", "deck-more": "New flashcards", "infer-ilos": "Learning outcomes" };
+const JOB_NAMES = { scan: "Scanning course", build: "Building course", "bank-more": "New questions", "deck-more": "New flashcards", "deck-check": "Checking flashcards", "infer-ilos": "Learning outcomes" };
 
 async function startJob(sid, kind, lectures = []) {
   try {

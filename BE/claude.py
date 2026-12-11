@@ -374,7 +374,7 @@ Answer with JSON only:
 {{"ilos": [{{"text": "explain …", "lectures": ["L1", "L4"]}}]}}"""
 
 
-def write_prompt(context, facts, lecture, questions=0, cards=0, existing=(), weak_items=(), existing_cards=()):
+def write_prompt(context, facts, lecture, questions=0, cards=0, existing=(), weak_items=(), existing_cards=(), review=False):
     """One prompt per lecture for questions and/or flashcards, so the lecture files are read once."""
     lang = facts.get("language") or "the exam language"
     has_ilos = bool(lecture_ilos(facts, lecture))
@@ -423,7 +423,12 @@ Rules (write as the examiner would):
  ]"""
     if cards:
         true_false = '["True", "False"]' if (facts.get("language") or "English").lower().startswith("en") else "the words for true and false in the exam language"
-        parts.append(f"""FLASHCARDS: write about {cards} flashcards (active recall, one fact per card).
+        if review:
+            parts.append(f"""REVIEW: these are the lecture's current flashcards. Keep only the ones that test one of the ILOs above, are correct according to the course material and follow the rules above. List them in "keep" with the ILO each one tests. Leave the rest out: they are deleted.
+{json.dumps([{key: c.get(key) for key in ("id", "q", "o", "a", "e")} for c in existing_cards], ensure_ascii=False)}""")
+            shape["keep"] = '[{"id": "L1-01", "ilo": 1}]'
+        amount = f"enough new flashcards that the lecture ends up with about {cards} (kept plus new)" if review else f"about {cards} flashcards"
+        parts.append(f"""FLASHCARDS: write {amount} (active recall, one fact per card).
 - A short question that reads at a glance. About a quarter true/false (o = {true_false}, true first), the rest 2–3 options. Fill-in-the-blank works well for the lecturers' one-liners.
 - e: 1–2 sentences: why the answer is right, plus a memory hook or the contrast with the wrong options.
 - Do not repeat these existing cards: {json.dumps([c["q"] for c in existing_cards], ensure_ascii=False)}""")
@@ -489,19 +494,25 @@ def infer_ilos(course):
     return work
 
 
-def write_for_lecture(job, jobs, course, lecture, questions=0, cards=0):
-    """One Claude call for a lecture's new questions and/or cards. Returns how many of each were added."""
+def write_for_lecture(job, jobs, course, lecture, questions=0, cards=0, review=False):
+    """One Claude call for a lecture's new questions and/or cards. With review, the lecture's cards that don't test
+    one of its ILOs are deleted in the same call. Returns how many questions and cards were added and cards removed."""
     facts = course.read("session.json")
     allowed = {n for n, _ in lecture_ilos(facts, lecture)}
+    if review and not allowed:
+        return 0, 0, 0
     mine = [q for q in course.read("bank.json")["items"] if q["k"] == lecture]
     weak = {(t["k"], t["s"]) for t in weak_topics(course.question_rows())}
     originals = [q for q in mine if (q["k"], q["s"]) in weak and not q.get("variantOf") and q["t"] != WRITTEN][:6] if questions else []
     old_cards = [c for c in course.read("deck.json")["cards"] if c["k"] == lecture]
     context = course_context(facts, course.material(), course.notes(), lecture)
-    prompt = write_prompt(context, facts, lecture, questions, cards, mine, originals, old_cards)
-    answer = jobs.ask(job, prompt, course.root, check=lambda a: (not questions or isinstance(a.get("items"), list)) and (not cards or isinstance(a.get("cards"), list)))
+    prompt = write_prompt(context, facts, lecture, questions, cards, mine, originals, old_cards, review)
+    answer = jobs.ask(job, prompt, course.root, check=lambda a: (not questions or isinstance(a.get("items"), list))
+                      and (not cards or isinstance(a.get("cards"), list)) and (not review or isinstance(a.get("keep"), list)))
     new_items = [i for raw in answer.get("items") or [] if (i := valid_item(raw, lecture, allowed))] if questions else []
     new_cards = [c for raw in answer.get("cards") or [] if (c := valid_card(raw, lecture, allowed))] if cards else []
+    keep = {k["id"]: k["ilo"] for k in answer.get("keep") or [] if isinstance(k, dict) and k.get("ilo") in allowed} if review else {}
+    removed = 0
     with course.lock:
         if new_items:
             bank = course.read("bank.json")
@@ -518,25 +529,32 @@ def write_for_lecture(job, jobs, course, lecture, questions=0, cards=0):
             slugs = facts.setdefault("slugs", {}).setdefault(lecture, [])
             slugs += sorted({q["s"] for q in new_items} - set(slugs))
             course.write("session.json", facts)
-        if new_cards:
+        if new_cards or review:
             deck = course.read("deck.json")
+            if review:
+                before = len(deck["cards"])
+                deck["cards"] = [c for c in deck["cards"] if c["k"] != lecture or c["id"] in keep]
+                removed = before - len(deck["cards"])
+                for c in deck["cards"]:
+                    if c["id"] in keep:
+                        c["ilo"] = keep[c["id"]]
             ids = {c["id"] for c in deck["cards"]}
             for card in new_cards:
                 card["id"] = next_id(ids, lecture, 2)
                 ids.add(card["id"])
                 deck["cards"].append(card)
             course.write("deck.json", deck)
-    return len(new_items), len(new_cards)
+    return len(new_items), len(new_cards), removed
 
 
 def per_lecture(lectures, label, run):
     def work(job, jobs):
-        totals = [0, 0]
+        totals = [0, 0, 0]
         for n, lecture in enumerate(lectures):
             job["message"] = f"{label} · {lecture} · {n + 1} of {len(lectures)}"
             job["progress"] = round(100 * n / len(lectures))
-            for i, added in enumerate(run(job, jobs, lecture)):
-                totals[i] += added
+            for i, count in enumerate(run(job, jobs, lecture)):
+                totals[i] += count
         return totals
     return work
 
@@ -552,6 +570,16 @@ def deck_more(course, lectures, count=CARDS_PER_LECTURE):
     return lambda job, jobs: f"Added {work(job, jobs)[1]} cards"
 
 
+def deck_check(course, lectures, count=CARDS_PER_LECTURE):
+    """Job: deletes cards that don't test one of their lecture's ILOs, tags the rest and tops each lecture up to about count."""
+    work = per_lecture(lectures, "Checking flashcards", lambda job, jobs, k: write_for_lecture(job, jobs, course, k, cards=count, review=True))
+
+    def run(job, jobs):
+        _, added, removed = work(job, jobs)
+        return f"Removed {removed} cards, added {added}"
+    return run
+
+
 def build(course):
     """Job: questions and flashcards for every lecture that doesn't have them yet, in one call per lecture. Safe to re-run."""
     def run(job, jobs, lecture):
@@ -559,10 +587,10 @@ def build(course):
         questions = 0 if any(q["k"] == lecture for q in course.read("bank.json")["items"]) else \
             max(NEW_PER_LECTURE, math.ceil(2 * facts["mockSize"] / max(1, len(facts["lectures"]))))
         cards = 0 if any(c["k"] == lecture for c in course.read("deck.json")["cards"]) else CARDS_PER_LECTURE
-        return write_for_lecture(job, jobs, course, lecture, questions, cards) if questions or cards else (0, 0)
+        return write_for_lecture(job, jobs, course, lecture, questions, cards) if questions or cards else (0, 0, 0)
 
     def work(job, jobs):
-        questions, cards = per_lecture(course.read("session.json")["lectures"], "Writing", run)(job, jobs)
+        questions, cards, _ = per_lecture(course.read("session.json")["lectures"], "Writing", run)(job, jobs)
         with course.lock:
             facts = course.read("session.json")
             facts["stage"] = "ready"

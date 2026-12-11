@@ -17,5 +17,6 @@ else:
         {"ilo": 1, "s": "alpha", "h": "M", "q": "Match", "t": "x", "items": ["one", "two"], "o": ["1", "2", "3"], "a": [0, 1], "e": "Order."},
         {"ilo": 1, "s": "Bad Slug", "q": "Dropped", "t": "s", "o": ["a", "b"], "a": 0, "e": "x"},
         {"ilo": 9, "s": "alpha", "q": "No such ILO, dropped", "t": "s", "o": ["a", "b"], "a": 0, "e": "x"},
-    ], "cards": [{"ilo": 1, "t": "alpha", "q": "Alpha is first.", "o": ["True", "False"], "a": 0, "e": "It is."}]}
+    ], "cards": [{"ilo": 1, "t": "alpha", "q": "Alpha is first.", "o": ["True", "False"], "a": 0, "e": "It is."}],
+        "keep": [{"id": "L1-01", "ilo": 1}, {"id": "L1-02", "ilo": 9}]}
 print(json.dumps({"type": "result", "result": "Here it is:\n" + json.dumps(answer)}))

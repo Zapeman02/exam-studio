@@ -398,6 +398,12 @@ class AppFlowTest(unittest.TestCase):
         ilos = self.app.course(self.sid).read("session.json")["ilos"]
         self.assertEqual(ilos, [{"text": "explain alpha and beta", "lectures": ["L1"]}, {"text": "a new one", "lectures": []}])
 
+    def test_edited_ilos_mark_cards_unchecked(self):
+        c = self.app.course(self.sid)
+        c.write("deck.json", {"cards": [{"id": "L1-01", "k": "L1", "t": "", "q": "Q?", "o": ["a", "b"], "a": 0, "e": "x", "ilo": 1}]})
+        self.app.save_settings(self.sid, {"ilos": ["explain alpha"]})
+        self.assertEqual(self.app.overview(self.sid)["cards"]["unchecked"], 1)
+
     def test_import_without_ilos_asks_for_them(self):
         md = self.root / "exam" / "CLAUDE.md"
         md.write_text(md.read_text().split("## Learning outcomes")[0])
@@ -421,6 +427,24 @@ class AppFlowTest(unittest.TestCase):
         self.assertIn("2 questions, 1 flashcards", job["message"])
         cov = self.app.coverage(self.sid)
         self.assertEqual((cov["ilos"][0]["total"], cov["unlinked"]), (2, 0))
+
+    def test_deck_check_removes_cards_without_an_ilo_and_tops_up(self):
+        with FakeClaude():
+            self.app.start_job(self.sid, {"kind": "scan"})
+            self.wait_job()
+            self.app.start_job(self.sid, {"kind": "build"})
+            self.wait_job()
+            c = self.app.course(self.sid)
+            deck = c.read("deck.json")
+            deck["cards"][0].pop("ilo")
+            deck["cards"].append({"id": "L1-02", "k": "L1", "t": "", "q": "Off-topic?", "o": ["a", "b"], "a": 0, "e": "x"})
+            c.write("deck.json", deck)
+            self.app.start_job(self.sid, {"kind": "deck-check"})
+            job = self.wait_job()
+        self.assertEqual(job["status"], "done", job["message"])
+        cards = c.read("deck.json")["cards"]
+        self.assertEqual([(x["id"], x["q"], x["ilo"]) for x in cards], [("L1-01", "Alpha is first.", 1), ("L1-02", "Alpha is first.", 1)])
+        self.assertEqual(job["message"], "Removed 1 cards, added 1")
 
     def test_history_shows_app_and_imported_quizzes(self):
         self.app.import_exam(self.sid)

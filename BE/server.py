@@ -162,7 +162,7 @@ class App:
             "bank": status, "coverage": bank.coverage(items, progress["q"])["pct"],
             "current": quiz_summary(progress["current"]),
             "next": next_step(progress["current"], weak, wrong_cards),
-            "cards": {"total": len(cards), "wrong": wrong_cards},
+            "cards": {"total": len(cards), "wrong": wrong_cards, "unchecked": sum(1 for card in cards if not card.get("ilo"))},
         }
 
     def settings(self, sid):
@@ -208,7 +208,15 @@ class App:
                 raise HttpError(400, "ILOs must be a list of text")
             # An ILO you keep keeps its lectures; a new one applies to every lecture until a scan maps it.
             old = {i["text"]: i["lectures"] for i in facts["ilos"]}
+            before = [i["text"] for i in facts["ilos"]]
             facts["ilos"] = [{"text": i.strip(), "lectures": old.get(i.strip(), [])} for i in body["ilos"] if i.strip()]
+            if [i["text"] for i in facts["ilos"]] != before:
+                # Cards point at ILOs by number, so edited ILOs make every card unchecked until the deck is checked again.
+                with c.lock:
+                    deck = c.read("deck.json")
+                    for card in deck["cards"]:
+                        card.pop("ilo", None)
+                    c.write("deck.json", deck)
             if facts["ilos"] and not facts["iloSource"]:
                 facts["iloSource"] = "typed in"
             if not facts["ilos"]:
@@ -470,6 +478,13 @@ class App:
             if not chosen:
                 raise HttpError(400, "No lectures to write for")
             work = (claude.bank_more if kind == "bank-more" else claude.deck_more)(c, chosen)
+        elif kind == "deck-check":
+            if not facts["ilos"]:
+                raise HttpError(400, "Add the learning outcomes first. Cards are checked against them.")
+            chosen = [k for k in body.get("lectures") or lectures if k in lectures]
+            if not chosen:
+                raise HttpError(400, "No lectures to check")
+            work = claude.deck_check(c, chosen)
         else:
             raise HttpError(400, "Unknown job")
         job = self.jobs.start(kind, sid, work)
