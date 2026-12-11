@@ -54,6 +54,14 @@ exam/generated exams/flashcards.html  const CARDS = [...] becomes the deck
 exam/slide-summary.html           shown under Course summary
 ```
 
+## Other AI providers (planned, not built)
+
+Today every AI call goes through the `claude` CLI, which reads the course files itself with its read-only tools. Supporting other providers (OpenAI, Gemini, a local model) with an API key would mean:
+
+- One provider interface in `BE/claude.py` (`Jobs._claude` is the only place that calls the AI). Prompts and the JSON validation stay as they are.
+- Because a plain API can't read files, the app would extract the text itself (`pdftotext` for PDFs, the .docx XML, .md as is) and put the relevant lecture files in the prompt.
+- The key comes from an environment variable (e.g. `OPENAI_API_KEY`) or a local, gitignored settings file. It is never stored in the repo or the course folder.
+
 ## Development
 
 ```sh
