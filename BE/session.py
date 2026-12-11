@@ -200,6 +200,7 @@ def parse_claude_md(text):
         if m:
             slugs[m.group(1)] = re.findall(r"`([^`]+)`", m.group(2))
     name = title.group(1).strip() if title else "Course"
+    ilos = parse_ilos(sections.get("learning outcomes", ""), set(slugs))
     return {
         "title": name,
         "code": name.split()[0],
@@ -210,7 +211,24 @@ def parse_claude_md(text):
         "mockSize": int(size.group(1)) if size else DEFAULT_MOCK_SIZE,
         "slugs": slugs,
         "lectures": sorted(slugs, key=lecture_key),
+        "ilos": ilos,
     }
+
+
+def parse_ilos(text, lectures):
+    """Numbered ILOs, e.g. `1. "verbatim text": L1, L3 (cases), NSE.` The lecture ids after the text say where it is covered;
+    none (or "all lectures") means every lecture."""
+    out = []
+    for line in text.splitlines():
+        m = re.match(r"\s*\d+\.\s*(.+)", line)
+        if not m:
+            continue
+        body = m.group(1)
+        quoted = re.match(r'"([^"]+)"\s*:?\s*(.*)', body)
+        ilo, rest = (quoted.group(1), quoted.group(2)) if quoted else (body.split(":", 1)[0], body.split(":", 1)[1] if ":" in body else "")
+        covered = [] if re.search(r"\ball lectures\b", rest, re.I) else list(dict.fromkeys(k for k in re.findall(r"\b[A-Za-z]+\d*\b", rest) if k in lectures))
+        out.append({"text": ilo.strip(), "lectures": sorted(covered, key=lecture_key)})
+    return out
 
 
 def import_mocks(folder):

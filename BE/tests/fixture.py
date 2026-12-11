@@ -15,6 +15,12 @@ Run mocks, drills and grading with the `exam-mock` skill.
 
 `mc`: self-grading HTML mocks.
 
+## Learning outcomes
+
+1. "explain alpha and beta": L1.
+2. "apply gamma": L2 (cases).
+3. "know the basics": all lectures.
+
 ## Weighting (~6-question mock)
 
 - L1 and L2 the same.

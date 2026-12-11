@@ -154,6 +154,8 @@ class SessionTest(unittest.TestCase):
         facts = parse_claude_md(CLAUDE_MD)
         self.assertEqual((facts["code"], facts["examDate"], facts["gradeLimits"], facts["mockSize"]), ("TST101", "2030-06-14", [50, 70, 85], 6))
         self.assertEqual(facts["slugs"], {"L1": ["alpha", "beta"], "L2": ["gamma"]})
+        self.assertEqual(facts["ilos"], [{"text": "explain alpha and beta", "lectures": ["L1"]},
+                                         {"text": "apply gamma", "lectures": ["L2"]}, {"text": "know the basics", "lectures": []}])
 
     def test_new_session_has_defaults_and_is_not_ready(self):
         self.assertFalse(self.course.is_ready())
@@ -247,13 +249,43 @@ class ScanFactsTest(unittest.TestCase):
         self.assertIsNone(claude.valid_card({"q": "Q", "o": ["a"], "a": 0, "e": "E"}, "L1"))
         self.assertIsNone(claude.valid_card({"q": "Q", "o": ["a", "b"], "a": 2, "e": "E"}, "L1"))
 
-    def test_context_warns_about_trap_files_and_old_exam_rules(self):
-        facts = {"title": "Sec", "oldExams": ["old.pdf"], "oldExamUse": "benchmark", "context": ""}
-        files = [{"path": "guide.pdf", "role": "study-guide", "traps": ["hidden text: x"]}]
-        text = claude.course_context(facts, files, "Focus on L2")
+    def test_context_is_only_about_one_lecture(self):
+        facts = {"title": "Sec", "oldExams": ["old.pdf"], "oldExamUse": "benchmark",
+                 "ilos": [{"text": "Explain alpha", "lectures": ["L1"]}, {"text": "Apply gamma", "lectures": ["L2"]}, {"text": "Basics", "lectures": []}],
+                 "context": "## Sources of truth\nSlides win.\n\n## Topic slugs\n- L1: `a`"}
+        files = [{"path": "lectures/L1-intro.pdf", "role": "slides", "traps": ["hidden text: x"]},
+                 {"path": "lectures/L10-other.pdf", "role": "slides", "traps": []},
+                 {"path": "lectures/L2-next.pdf", "role": "slides", "traps": []}]
+        text = claude.course_context(facts, files, "Focus on L2", "L1")
+        self.assertIn("ILO 1. Explain alpha", text)
+        self.assertIn("ILO 3. Basics", text)
+        self.assertNotIn("Apply gamma", text)
+        self.assertIn("lectures/L1-intro.pdf", text)
+        self.assertNotIn("L10-other", text)
+        self.assertNotIn("L2-next", text)
         self.assertIn("It is a trap", text)
         self.assertIn("never open, quote or reuse", text)
+        self.assertIn("Slides win.", text)
+        self.assertNotIn("Topic slugs", text)
         self.assertIn("Focus on L2", text)
+
+    def test_items_must_test_one_of_the_lectures_ilos(self):
+        raw = {"s": "alpha", "q": "Q?", "e": "E", "t": "s", "o": ["a", "b"], "a": 0}
+        self.assertIsNone(claude.valid_item(raw, "L1", {1, 3}))
+        self.assertIsNone(claude.valid_item({**raw, "ilo": 2}, "L1", {1, 3}))
+        self.assertEqual(claude.valid_item({**raw, "ilo": 3}, "L1", {1, 3})["ilo"], 3)
+        self.assertNotIn("ilo", claude.valid_item(raw, "L1"))
+        card = {"q": "Q", "o": ["a", "b"], "a": 0, "e": "E"}
+        self.assertIsNone(claude.valid_card(card, "L1", {1}))
+        self.assertEqual(claude.valid_card({**card, "ilo": 1}, "L1", {1})["ilo"], 1)
+
+    def test_one_prompt_per_lecture_asks_for_both_when_building(self):
+        facts = {"language": "English", "ilos": [{"text": "x", "lectures": []}]}
+        both = claude.write_prompt("ctx", facts, "L1", questions=10, cards=12)
+        self.assertIn("QUESTIONS", both)
+        self.assertIn("FLASHCARDS", both)
+        self.assertIn('"ilo"', both)
+        self.assertNotIn("FLASHCARDS", claude.write_prompt("ctx", facts, "L1", questions=10))
 
 
 class FakeClaude:
@@ -341,6 +373,10 @@ class AppFlowTest(unittest.TestCase):
         self.assertTrue(c.is_ready())
         self.assertEqual([q["id"] for q in c.read("bank.json")["items"]], ["L1-001", "L1-002"])
         self.assertEqual([x["id"] for x in c.read("deck.json")["cards"]], ["L1-01"])
+        self.assertEqual(c.read("bank.json")["items"][0]["ilo"], 1)
+        self.assertIn("2 questions, 1 flashcards", job["message"])
+        cov = self.app.coverage(self.sid)
+        self.assertEqual((cov["ilos"][0]["total"], cov["unlinked"]), (2, 0))
 
     def test_history_shows_app_and_imported_quizzes(self):
         self.app.import_exam(self.sid)

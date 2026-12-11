@@ -183,6 +183,7 @@ async function setup(root, sid) {
       <button id="scan" ${running ? "disabled" : ""}>Scan</button></div></div>`;
   } else {
     const questions = (f.missing || []).filter((m) => MISSING[m]);
+    const uncovered = f.ilos.length ? f.lectures.filter((k) => !f.ilos.some((i) => !i.lectures.length || i.lectures.includes(k))) : [];
     body = `${questions.length ? `<div class="card"><h2>Missing info</h2><div class="qcards">${questions.map((m) => `<div class="qcardsmall" data-m="${m}"><div class="qq">${MISSING[m][0]}</div><div class="row">${MISSING[m][1]()}</div>${["examDate", "gradeLimits", "language", "ilos"].includes(m) ? `<div class="row"><button class="ghost small" data-save="${m}">Save</button>${m === "ilos" ? `<button class="link" data-skip="ilos">Skip</button>` : ""}</div>` : ""}</div>`).join("")}</div></div>` : ""}
       <div class="card form"><h2>Course facts</h2>
         <div class="two"><label class="field">Title <input id="title" value="${esc(f.title)}"></label><label class="field">Code <input id="code" value="${esc(f.code)}"></label></div>
@@ -191,7 +192,10 @@ async function setup(root, sid) {
         <label class="field">Grade 3 / 4 / 5 at (%) <span class="row">${f.gradeLimits.map((g, i) => `<input class="flim" type="number" data-i="${i}" value="${g}">`).join("")}</span></label>
         <label class="field">Lectures <input id="lectures" value="${esc(f.lectures.join(", "))}" placeholder="L1, L2, L3"></label>
         ${f.lectures.length ? `<div class="lecinfo">${f.lectures.map((k) => `<div><span class="chip">${esc(k)}</span> ${esc(f.lectureInfo?.[k]?.title || "")} <span class="muted small">${esc((f.slugs?.[k] || []).join(" · "))}</span></div>`).join("")}</div>` : ""}
-        ${[f.ilos, f.sources, f.emphasis, f.hints, f.conflicts].some((x) => x?.length) ? `<details class="found"><summary>More that Claude found</summary>${list("Learning outcomes", f.ilos.map((i) => i.text))}${list("Sources of truth (priority order)", f.sources)}${list("Emphasis", f.emphasis)}${list("Teacher hints", f.hints)}${list("Slide vs reading conflicts", f.conflicts)}</details>` : ""}
+        <div class="field">Learning outcomes <span class="muted small">Every question and card is written to test one of these.</span>
+          ${f.ilos.length ? `<div class="ilolist">${f.ilos.map((i, n) => `<div class="ilotext"><b>ILO ${n + 1}</b> ${esc(i.text)} ${(i.lectures.length ? i.lectures : ["all lectures"]).map((k) => `<span class="chip">${esc(k)}</span>`).join(" ")}</div>`).join("")}</div>` : `<p class="bad small">No learning outcomes yet. Questions can't be checked against what the exam tests.</p>`}
+          ${uncovered.length ? `<p class="bad small">No learning outcome covers ${uncovered.map(esc).join(", ")}. Those lectures get no questions tied to an ILO.</p>` : ""}</div>
+        ${[f.sources, f.emphasis, f.hints, f.conflicts].some((x) => x?.length) ? `<details class="found"><summary>More that Claude found</summary>${list("Sources of truth (priority order)", f.sources)}${list("Emphasis", f.emphasis)}${list("Teacher hints", f.hints)}${list("Slide vs reading conflicts", f.conflicts)}</details>` : ""}
         <div class="row"><button class="ghost" id="savefacts">Save facts</button><span class="error" id="err"></span><button class="link" id="rescan" ${running ? "disabled" : ""}>Scan again</button></div>
       </div>
       <div class="card step"><div class="num">2</div><div><h2>${f.stage === "building" && !running ? "Resume build" : "Build"}</h2>
@@ -355,6 +359,10 @@ async function weak(root, sid) {
   root.innerHTML = `<header class="vhead"><div><h1>Weak spots</h1><p class="muted">Topics that lost points. A topic leaves the list after two full scores in a row.</p></div>
       ${list.length ? `<button id="drill">Drill weak spots</button>` : ""}</header>
     <div class="card">${list.length ? `<div class="weaklist">${list.map((w) => `<div class="wrow"><span class="chip">${esc(w.k)}</span><span>${esc(w.s)}</span><span class="muted small">${w.questions} in bank · ${w.run ? "1 right in a row" : "not fixed yet"}</span><span class="bad">−${w.lost}p</span></div>`).join("")}</div>` : `<p class="muted">Nothing here. Take a mock.</p>`}</div>
+    ${cov.ilos.length ? `<div class="card"><div class="cardhead"><h2>Learning outcomes</h2><span class="muted">What the exam tests</span></div>
+      <div class="ilolist">${cov.ilos.map((i) => `<div class="ilo"><div class="ilotext"><b>ILO ${i.n}</b> ${esc(i.text)}</div>
+        <div class="ilostat">${bar(i.total ? (100 * i.right) / i.total : 0, i.total && i.right === i.total ? "ok" : i.right ? "part" : "")}<span class="muted small">${i.right} of ${i.total} questions right</span></div></div>`).join("")}</div>
+      ${cov.unlinked ? `<p class="muted small">${cov.unlinked} questions are not linked to an ILO (imported or written before ILOs were known).</p>` : ""}</div>` : ""}
     <div class="card"><div class="cardhead"><h2>Coverage</h2><span class="muted">${cov.pct} % of the bank answered right at least once</span></div>
       <div class="covmap">${cov.lectures.map((l) => `<div class="covlec"><div class="covk">${esc(l.k)}</div><div class="covtopics">${l.topics.map((t) => `<div class="covt" title="${esc(t.s)}: ${t.right} of ${t.total} right"><span>${esc(t.s)}</span>${bar((100 * t.right) / t.total, t.right === t.total ? "ok" : t.right ? "part" : "")}</div>`).join("")}</div></div>`).join("")}</div></div>`;
   if ($("#drill")) $("#drill").onclick = () => startQuiz(sid, { kind: "drill", size: 20, weakOnly: true });

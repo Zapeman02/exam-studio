@@ -72,3 +72,17 @@ def coverage(items, qstate):
     right = sum(t["right"] for lec in out.values() for t in lec.values())
     lectures = [{"k": k, "topics": [{"s": s, **t} for s, t in sorted(out[k].items())]} for k in sorted(out, key=lecture_key)]
     return {"pct": round(100 * right / total) if total else 0, "lectures": lectures}
+
+
+def ilo_coverage(items, qstate, ilos):
+    """Per learning outcome: questions that test it and how many you have answered fully right at least once."""
+    out = [{"n": n, "text": i["text"], "lectures": i.get("lectures", []), "total": 0, "right": 0} for n, i in enumerate(ilos, 1)]
+    unlinked = 0
+    for q in items:
+        n = q.get("ilo")
+        if not n or n > len(out):
+            unlinked += 1
+            continue
+        out[n - 1]["total"] += 1
+        out[n - 1]["right"] += 1 if qstate.get(q["id"], {}).get("right") else 0
+    return {"ilos": out, "unlinked": unlinked}

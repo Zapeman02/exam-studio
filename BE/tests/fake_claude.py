@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Stands in for the `claude` CLI in tests: answers scan, question and flashcard prompts with fixed JSON."""
+"""Stands in for the `claude` CLI in tests: answers scan prompts and per-lecture writing prompts with fixed JSON."""
 import json
 import sys
 
@@ -9,12 +9,11 @@ if "You set up exam studying" in prompt:
               "lectures": [{"k": "L1", "title": "Intro", "files": ["lectures/L1-intro.md"], "topics": ["alpha"]}],
               "ilos": [{"text": "Explain alpha", "lectures": ["L1"]}], "sources": ["Slides"],
               "roles": {"lectures/L1-intro.md": "slides"}, "missing": ["examDate"]}
-elif "You write flashcards" in prompt:
-    answer = {"cards": [{"t": "alpha", "q": "Alpha is first.", "o": ["True", "False"], "a": 0, "e": "It is."}]}
 else:
     answer = {"items": [
-        {"s": "alpha", "h": "A", "q": "Which is alpha?", "t": "s", "o": ["a", "b", "c"], "a": 0, "e": "A is alpha."},
-        {"s": "alpha", "h": "M", "q": "Match", "t": "x", "items": ["one", "two"], "o": ["1", "2", "3"], "a": [0, 1], "e": "Order."},
-        {"s": "Bad Slug", "q": "Dropped", "t": "s", "o": ["a", "b"], "a": 0, "e": "x"},
-    ]}
+        {"ilo": 1, "s": "alpha", "h": "A", "q": "Which is alpha?", "t": "s", "o": ["a", "b", "c"], "a": 0, "e": "A is alpha."},
+        {"ilo": 1, "s": "alpha", "h": "M", "q": "Match", "t": "x", "items": ["one", "two"], "o": ["1", "2", "3"], "a": [0, 1], "e": "Order."},
+        {"ilo": 1, "s": "Bad Slug", "q": "Dropped", "t": "s", "o": ["a", "b"], "a": 0, "e": "x"},
+        {"ilo": 9, "s": "alpha", "q": "No such ILO, dropped", "t": "s", "o": ["a", "b"], "a": 0, "e": "x"},
+    ], "cards": [{"ilo": 1, "t": "alpha", "q": "Alpha is first.", "o": ["True", "False"], "a": 0, "e": "It is."}]}
 print(json.dumps({"type": "result", "result": "Here it is:\n" + json.dumps(answer)}))

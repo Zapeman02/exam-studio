@@ -325,3 +325,11 @@ button.dangerbtn { background: var(--bad); color: #2a1206; }
 .keys2 { display: flex; flex-wrap: wrap; gap: 12px 24px; font-size: 14px; color: var(--muted); }
 .keys2 kbd { font-size: 12px; color: var(--fg); background: var(--soft); border: 1px solid var(--line); border-radius: 5px; padding: 1px 6px; }
 .guide .card p:last-child { margin-bottom: 0; }
+
+/* Learning outcomes */
+.ilolist { display: grid; gap: 12px; }
+.ilo { display: grid; grid-template-columns: 1fr 220px; gap: var(--gap); align-items: center; }
+.ilotext { font-size: 14px; line-height: 1.5; }
+.ilotext b { color: var(--accent); margin-right: 4px; }
+.ilostat { display: grid; gap: 4px; }
+@media (max-width: 860px) { .ilo { grid-template-columns: 1fr; gap: 6px; } }

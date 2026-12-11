@@ -344,7 +344,8 @@ class App:
 
     def coverage(self, sid):
         c = self.course(sid)
-        return bank.coverage(c.read("bank.json")["items"], c.read("progress.json")["q"])
+        items, qstate = c.read("bank.json")["items"], c.read("progress.json")["q"]
+        return {**bank.coverage(items, qstate), **bank.ilo_coverage(items, qstate, c.read("session.json")["ilos"])}
 
     def deck(self, sid):
         c = self.course(sid)
