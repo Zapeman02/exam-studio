@@ -181,6 +181,13 @@ class SessionTest(unittest.TestCase):
         self.course.save_notes("mine")
         self.assertEqual({p: p.stat().st_mtime_ns for p in self.course.root.rglob("*")}, before)
 
+    def test_sessions_imported_before_ilo_parsing_get_their_ilos(self):
+        self.course.import_exam()
+        facts = self.course.read("session.json")
+        facts["ilos"] = []
+        self.course.write("session.json", facts)
+        self.assertEqual(len(self.course.read("session.json")["ilos"]), 3)
+
     def test_reimport_keeps_own_results_questions_and_cards(self):
         self.course.import_exam()
         self.course.log("2030-01-02", "mock-02", "mock", [{"n": 1, "k": "L1", "s": "alpha", "p": 1, "m": 1}], 1, 1, 100.0, "5")

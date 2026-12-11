@@ -52,7 +52,10 @@ class Course:
         path = self.store / name
         with self.lock:
             data = json.loads(path.read_text()) if path.exists() else {}
-            return {**json.loads(json.dumps(DEFAULTS[name])), **data}
+            data = {**json.loads(json.dumps(DEFAULTS[name])), **data}
+            if name == "session.json" and not data["ilos"] and data["context"]:
+                data["ilos"] = parse_ilos(md_section(data["context"], "learning outcomes"), set(data["slugs"]))
+            return data
 
     def write(self, name, data):
         with self.lock:
@@ -200,7 +203,7 @@ def parse_claude_md(text):
         if m:
             slugs[m.group(1)] = re.findall(r"`([^`]+)`", m.group(2))
     name = title.group(1).strip() if title else "Course"
-    ilos = parse_ilos(sections.get("learning outcomes", ""), set(slugs))
+    ilos = parse_ilos(md_section(text, "learning outcomes"), set(slugs))
     return {
         "title": name,
         "code": name.split()[0],
@@ -213,6 +216,15 @@ def parse_claude_md(text):
         "lectures": sorted(slugs, key=lecture_key),
         "ilos": ilos,
     }
+
+
+def md_section(text, name):
+    """The body of one '## ' section of a markdown text."""
+    for part in re.split(r"^## ", text, flags=re.M)[1:]:
+        head, _, body = part.partition("\n")
+        if head.strip().lower() == name:
+            return body
+    return ""
 
 
 def parse_ilos(text, lectures):
