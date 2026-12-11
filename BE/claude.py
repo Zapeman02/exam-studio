@@ -249,8 +249,11 @@ def valid_facts(raw, files):
         out[key] = [str(x)[:400] for x in raw.get(key) or [] if text(x)][:30]
     out["ilos"] = [{"text": str(i.get("text"))[:500], "lectures": [k for k in i.get("lectures") or [] if k in info]}
                    for i in raw.get("ilos") or [] if isinstance(i, dict) and text(i.get("text"))][:20]
+    out["iloSource"] = raw["iloSource"] if raw.get("iloSource") in known and out["ilos"] else ""
     out["oldExams"] = [f for f in raw.get("oldExams") or [] if f in known]
     out["missing"] = [m for m in raw.get("missing") or [] if m in ("examDate", "format", "gradeLimits", "language", "oldExamUse", "ilos")]
+    if not out["ilos"] and "ilos" not in out["missing"]:
+        out["missing"].append("ilos")
     if out["oldExams"] and "oldExamUse" not in out["missing"]:
         out["missing"].append("oldExamUse")
     roles = {p: r for p, r in (raw.get("roles") or {}).items() if p in known and r in ROLES}
@@ -320,7 +323,7 @@ Files in the course folder:
 {listing}
 
 The two most important things to get right are the LECTURES and the INTENDED LEARNING OUTCOMES (ILOs): every question and flashcard will be written per lecture and must test an ILO.
-- ILOs: find them in the course syllabus, study guide or course plan. Copy them verbatim. Keep only those tested by the written exam (not ones only for seminars, labs or assignments). For each ILO, list every lecture that covers it.
+- ILOs: they come from the teacher. Look in the official course syllabus (kursplan), the study guide, course info and any Canvas pages saved in the folder. Copy them verbatim, never write your own. Keep only those tested by the written exam (not ones only for seminars, labs or assignments). For each ILO, list every lecture that covers it. Put the path of the file you took them from in "iloSource". If there are none in the folder, leave "ilos" empty and list "ilos" in "missing".
 - Lectures: every lecture the exam covers, in order, with an id (L1, L2, … or a short module name), title, lecturer and its slide files. 3–8 kebab-case topic slugs per lecture.
 
 Also find:
@@ -340,7 +343,7 @@ Answer with JSON only:
 {{"title": "Course name", "code": "ABC123", "examDate": "YYYY-MM-DD", "place": "...", "system": "Inspera",
  "format": "mc|written|mixed", "questionCount": 40, "gradeLimits": [60, 75, 90], "language": "English",
  "lectures": [{{"k": "L1", "title": "...", "lecturer": "...", "files": ["lectures/L1.pdf"], "topics": ["topic-slug"]}}],
- "ilos": [{{"text": "verbatim ILO", "lectures": ["L1", "L3"]}}],
+ "ilos": [{{"text": "verbatim ILO", "lectures": ["L1", "L3"]}}], "iloSource": "info/syllabus.pdf",
  "sources": ["Slides: lectures/*.pdf", "..."], "conflicts": ["..."], "emphasis": ["..."], "hints": ["..."],
  "oldExams": ["path"], "roles": {{"path": "role"}},
  "missing": ["examDate", "format", "gradeLimits", "language", "ilos"]}}"""

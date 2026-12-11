@@ -19,7 +19,7 @@ NEW_FACTS = {
     "title": "", "code": "", "examDate": "", "gradeLimits": [60, 75, 90], "language": "", "format": "mc",
     "mockSize": DEFAULT_MOCK_SIZE, "lectures": [], "lectureInfo": {}, "slugs": {}, "weighting": {},
     "ilos": [], "sources": [], "conflicts": [], "emphasis": [], "oldExams": [], "oldExamUse": "", "hints": [],
-    "missing": [], "context": "", "stage": "new",
+    "iloSource": "", "missing": [], "context": "", "stage": "new",
 }
 DEFAULTS = {
     "session.json": NEW_FACTS,
@@ -55,6 +55,8 @@ class Course:
             data = {**json.loads(json.dumps(DEFAULTS[name])), **data}
             if name == "session.json" and not data["ilos"] and data["context"]:
                 data["ilos"] = parse_ilos(md_section(data["context"], "learning outcomes"), set(data["slugs"]))
+                data["iloSource"] = "exam/CLAUDE.md" if data["ilos"] else ""
+                data["missing"] = [m for m in data["missing"] if m != "ilos"] if data["ilos"] else sorted(set(data["missing"]) | {"ilos"})
             return data
 
     def write(self, name, data):
@@ -144,7 +146,8 @@ class Course:
         facts = {**self.read("session.json"), **parse_claude_md(claude_md)}
         facts["context"] = claude_md
         facts["stage"] = "ready"
-        facts["missing"] = []
+        facts["missing"] = [] if facts["ilos"] else ["ilos"]
+        facts["iloSource"] = "exam/CLAUDE.md" if facts["ilos"] else ""
         self._merge_results()
         items, mocks = import_mocks(self.exam / "generated exams")
         bank = self.read("bank.json")

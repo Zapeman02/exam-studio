@@ -333,3 +333,4 @@ button.dangerbtn { background: var(--bad); color: #2a1206; }
 .ilotext b { color: var(--accent); margin-right: 4px; }
 .ilostat { display: grid; gap: 4px; }
 @media (max-width: 860px) { .ilo { grid-template-columns: 1fr; gap: 6px; } }
+#ilos { width: 100%; }

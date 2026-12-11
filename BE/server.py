@@ -206,14 +206,18 @@ class App:
         if "ilos" in body:
             if not isinstance(body["ilos"], list) or not all(isinstance(i, str) for i in body["ilos"]):
                 raise HttpError(400, "ILOs must be a list of text")
-            facts["ilos"] = [{"text": i.strip(), "lectures": []} for i in body["ilos"] if i.strip()]
+            # An ILO you keep keeps its lectures; a new one applies to every lecture until a scan maps it.
+            old = {i["text"]: i["lectures"] for i in facts["ilos"]}
+            facts["ilos"] = [{"text": i.strip(), "lectures": old.get(i.strip(), [])} for i in body["ilos"] if i.strip()]
+            if facts["ilos"] and not facts["iloSource"]:
+                facts["iloSource"] = "typed in"
         if "lectures" in body:
             lectures = body["lectures"]
             if not isinstance(lectures, list) or not all(isinstance(k, str) and LECTURE.match(k) for k in lectures):
                 raise HttpError(400, "Lectures are short ids like L1, L2, NSE")
             facts["lectures"] = list(dict.fromkeys(lectures))
         answered = {"examDate": facts["examDate"], "language": facts["language"], "oldExamUse": facts["oldExamUse"],
-                    "ilos": "ilos" in body, "format": "format" in body, "gradeLimits": "gradeLimits" in body}
+                    "ilos": bool(facts["ilos"]), "format": "format" in body, "gradeLimits": "gradeLimits" in body}
         facts["missing"] = [m for m in facts["missing"] if not answered.get(m)]
         c.write("session.json", facts)
         return facts
@@ -452,6 +456,8 @@ class App:
         elif kind == "build":
             if not lectures:
                 raise HttpError(400, "Add at least one lecture first")
+            if not facts["ilos"]:
+                raise HttpError(400, "Add the learning outcomes first. Every question is written to test one of them.")
             work = claude.build(c)
         elif kind in ("bank-more", "deck-more"):
             chosen = [k for k in body.get("lectures") or lectures if k in lectures]

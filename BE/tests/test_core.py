@@ -248,7 +248,7 @@ class ScanFactsTest(unittest.TestCase):
         self.assertNotIn("gradeLimits", facts)
         self.assertEqual(facts["lectureInfo"]["L1"]["files"], ["a.md"])
         self.assertEqual(facts["slugs"]["L1"], ["ok-slug"])
-        self.assertEqual(facts["missing"], ["examDate", "oldExamUse"])
+        self.assertEqual(facts["missing"], ["examDate", "ilos", "oldExamUse"])
         self.assertEqual(roles, {"a.md": "slides"})
 
     def test_cards_must_have_a_valid_answer(self):
@@ -365,7 +365,29 @@ class AppFlowTest(unittest.TestCase):
         facts["missing"] = ["examDate", "oldExamUse", "ilos"]
         c.write("session.json", facts)
         self.app.save_settings(self.sid, {"examDate": "2030-01-01", "ilos": []})
+        self.assertEqual(c.read("session.json")["missing"], ["oldExamUse", "ilos"])
+        self.app.save_settings(self.sid, {"ilos": ["Explain alpha", ""]})
         self.assertEqual(c.read("session.json")["missing"], ["oldExamUse"])
+
+    def test_build_needs_learning_outcomes(self):
+        c = self.app.course(self.sid)
+        facts = c.read("session.json")
+        facts["lectures"] = ["L1"]
+        c.write("session.json", facts)
+        with self.assertRaises(self.server.HttpError):
+            self.app.start_job(self.sid, {"kind": "build"})
+
+    def test_editing_ilos_keeps_their_lectures(self):
+        self.app.import_exam(self.sid)
+        self.app.save_settings(self.sid, {"ilos": ["explain alpha and beta", "a new one"]})
+        ilos = self.app.course(self.sid).read("session.json")["ilos"]
+        self.assertEqual(ilos, [{"text": "explain alpha and beta", "lectures": ["L1"]}, {"text": "a new one", "lectures": []}])
+
+    def test_import_without_ilos_asks_for_them(self):
+        md = self.root / "exam" / "CLAUDE.md"
+        md.write_text(md.read_text().split("## Learning outcomes")[0])
+        facts = self.app.import_exam(self.sid)
+        self.assertEqual((facts["ilos"], facts["missing"]), ([], ["ilos"]))
 
     def test_wizard_scan_then_build_makes_a_ready_course(self):
         with FakeClaude():
