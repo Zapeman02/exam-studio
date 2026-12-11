@@ -66,7 +66,20 @@ class App:
         tmp.replace(self.registry_path)
 
     def sessions(self):
-        return {"sessions": [self.card(s["id"]) for s in self.registry["sessions"]], "last": self.registry.get("last")}
+        return {"sessions": [self.card(s["id"]) for s in self.registry["sessions"]], "last": self.registry.get("last"),
+                "totals": self.totals()}
+
+    def totals(self):
+        """Stats over every session for the start screen: XP adds up, study days are joined for the streak."""
+        xp, days, quizzes, cards = 0, set(), 0, 0
+        for s in self.registry["sessions"]:
+            c = self.course(s["id"])
+            progress = c.read("progress.json")
+            xp += progress["xp"]
+            days |= set(progress["days"])
+            quizzes += len(c.exam_rows())
+            cards += sum(x.get("r", 0) + x.get("w", 0) for x in progress["cards"].values())
+        return {"level": grading.level(xp), "streak": grading.day_streak(days, date.today()), "quizzes": quizzes, "cards": cards}
 
     def card(self, sid):
         c = self.course(sid)

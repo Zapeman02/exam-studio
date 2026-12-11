@@ -42,3 +42,23 @@ export const level = (pct, limits) => (pct >= limits[1] ? "ok" : pct >= limits[0
 export function bar(pct, cls = "") {
   return `<div class="track"><div class="fill ${cls}" style="width:${Math.max(0, Math.min(100, pct ?? 0))}%"></div></div>`;
 }
+
+// In-app "Are you sure?" dialog. The Mac app's web view has no native confirm(), so this is used everywhere.
+export function ask(text, { ok = "OK", danger = false } = {}) {
+  return new Promise((resolve) => {
+    const back = document.createElement("div");
+    back.className = "modal";
+    back.innerHTML = `<div class="dialog" role="dialog" aria-modal="true"><p>${esc(text)}</p>
+      <div class="row end"><button class="ghost" data-a="no">Cancel</button><button class="${danger ? "dangerbtn" : ""}" data-a="yes">${esc(ok)}</button></div></div>`;
+    const done = (yes) => { document.removeEventListener("keydown", key, true); back.remove(); resolve(yes); };
+    const key = (e) => {
+      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); done(false); }
+      else if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); done(true); }
+      else e.stopPropagation();
+    };
+    back.addEventListener("click", (e) => { if (e.target === back) done(false); else if (e.target.dataset.a) done(e.target.dataset.a === "yes"); });
+    document.addEventListener("keydown", key, true);
+    document.body.append(back);
+    back.querySelector('[data-a="yes"]').focus();
+  });
+}

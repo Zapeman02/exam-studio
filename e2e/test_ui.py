@@ -61,7 +61,6 @@ class UiTest(unittest.TestCase):
         self.errors = []
         self.page = self.browser.new_page(viewport={"width": 1440, "height": 900})
         self.page.on("pageerror", lambda e: self.errors.append(str(e)))
-        self.page.on("dialog", lambda d: d.accept())
 
     def tearDown(self):
         self.page.close()
@@ -127,6 +126,8 @@ class UiTest(unittest.TestCase):
         self.page.click('.rt[data-j="2"]')
         self.assertEqual(self.page.locator(".wires path").count(), 0)
         self.page.click("#discard")
+        self.page.click('.dialog [data-a="yes"]')
+        self.page.wait_for_selector("#mock")
 
     def test_flashcard_answer_flips_and_gives_xp(self):
         self.go(f"s/{self.sid}/cards")
@@ -175,6 +176,28 @@ class UiTest(unittest.TestCase):
         self.page.click("#import")
         self.page.wait_for_selector(".continue")
         self.assertIn("TST101", self.page.inner_text(".vhead h1"))
+
+    def test_delete_session_asks_first(self):
+        folder = make_course(Path(self.tmp.name) / "todelete")
+        sid = post("/api/sessions", {"path": str(folder)})["id"]
+        self.go()
+        card = f'.sessioncard[data-id="{sid}"]'
+        self.page.click(f"{card} .del")
+        self.page.wait_for_selector(".dialog")
+        self.page.click('.dialog [data-a="no"]')
+        self.assertEqual(self.page.locator(card).count(), 1)
+        self.page.click(f"{card} .del")
+        self.page.click('.dialog [data-a="yes"]')
+        self.page.wait_for_selector(card, state="detached")
+        self.assertFalse((self.store / "sessions" / sid).exists())
+        self.assertTrue((folder / "exam" / "CLAUDE.md").exists())
+
+    def test_guide_opens_from_home(self):
+        self.go()
+        self.page.click(".btnlink")
+        self.page.wait_for_selector(".tree")
+        self.assertIn("lectures/", self.page.inner_text(".tree"))
+        self.page.screenshot(path=SHOTS / "guide.png", full_page=True)
 
     def test_mobile_has_no_horizontal_overflow(self):
         self.page.set_viewport_size({"width": 390, "height": 844})

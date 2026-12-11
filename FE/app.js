@@ -1,7 +1,7 @@
 import { api } from "./api.js";
 import { renderCards } from "./cards.js";
 import { renderQuiz, renderResult } from "./quiz.js";
-import { $, $$, bar, esc, level, toast } from "./ui.js";
+import { $, $$, ask, bar, esc, level, toast } from "./ui.js";
 
 const NAV = [
   ["overview", "Overview"], ["practice", "Practice"], ["history", "History"], ["weak", "Weak spots"], ["summary", "Course summary"],
@@ -27,6 +27,7 @@ async function route() {
   const [, s, sid, view = "overview", ...rest] = location.hash.split("/");
   try {
     if (s === "s" && sid) await sessionView(sid, view, rest.map(decodeURIComponent));
+    else if (s === "guide") guide();
     else await home();
   } catch (e) {
     app.innerHTML = `<div class="page"><div class="card"><h2>Something went wrong</h2><p class="muted">${esc(e.message)}</p><button onclick="location.hash='#/'">Home</button></div></div>`;
@@ -37,9 +38,16 @@ async function route() {
 
 async function home() {
   current = { sid: null, title: "", ready: false };
-  const { sessions } = await api.sessions();
+  const { sessions, totals: tot } = await api.sessions();
+  const lv = tot.level;
   app.innerHTML = `<div class="page home">
-    <header class="homehead"><h1>Exam Studio</h1><p class="muted">One place for mocks, drills, flashcards and weak spots.</p></header>
+    <header class="homehead vhead"><div><h1>Exam Studio</h1><p class="muted">One place for mocks, drills, flashcards and weak spots.</p></div><a class="btnlink" href="#/guide">Guide</a></header>
+    ${sessions.length ? `<div class="totals">
+      <div class="tstat"><span class="tlabel">Level ${lv.level}</span><b class="gold">${lv.xp} XP</b><div class="xpbar"><div style="width:${Math.min(100, (100 * (lv.xp - lv.from)) / (lv.to - lv.from))}%"></div></div><span class="muted small">${lv.to - lv.xp} XP to level ${lv.level + 1}</span></div>
+      <div class="tstat"><span class="tlabel">Streak</span><b>🔥 ${tot.streak}</b><span class="muted small">day${tot.streak === 1 ? "" : "s"} in a row</span></div>
+      <div class="tstat"><span class="tlabel">Mocks & drills</span><b>${tot.quizzes}</b><span class="muted small">done</span></div>
+      <div class="tstat"><span class="tlabel">Flashcards</span><b>${tot.cards}</b><span class="muted small">answered</span></div>
+    </div>` : ""}
     <div class="grid">${sessions.map(sessionCard).join("")}
       <button class="card newcard" id="new"><span class="plus">+</span><span>New session</span><span class="muted small">Choose a course folder</span></button>
     </div>
@@ -58,6 +66,53 @@ async function home() {
   $("#path").onkeydown = (e) => e.key === "Enter" && addSession($("#path").value.trim());
 }
 
+function guide() {
+  current = { sid: null, title: "", ready: false };
+  app.innerHTML = `<div class="page guide">
+    <a class="backlink" href="#/">← Sessions</a>
+    <header class="vhead"><div><h1>How Exam Studio works</h1><p class="muted">Point it at a course folder. Claude reads the material and writes your questions and flashcards. The folder is never changed.</p></div></header>
+
+    <div class="card"><h2>1 · Prepare the course folder</h2>
+      <p class="muted">Any folder works, but this layout gives the best results. The lecture number at the start of each file name lets Claude connect slides, readings and notes.</p>
+      <pre class="tree">my-course/
+  info/          study guide, syllabus, course info, exam info
+  lectures/      L1-introduction.pdf, L2-networks.pdf, …
+  readings/      L3-owasp-top-10.pdf  (number = the lecture it belongs to)
+  old-exams/     2025-06-exam.pdf, …
+  notes/         your own notes, L1.md, L2.md, …</pre>
+      <ul class="tips">
+        <li><b>Formats:</b> PDF, Markdown (.md) and text read best. Export PowerPoint slides to PDF.</li>
+        <li><b>Study guide or syllabus</b> is where exam date, format, grade limits and learning outcomes are found. Put it in <code>info/</code>.</li>
+        <li><b>Old exams:</b> you choose later whether they stay hidden as a real test (benchmark) or guide the question style (source). Questions are never copied from them.</li>
+        <li>Teacher files (.pdf, .docx) are checked for hidden text aimed at AI. Anything found is shown to you and ignored.</li>
+      </ul></div>
+
+    <div class="card"><h2>2 · Set up a session</h2>
+      <ol class="steps">
+        <li><b>New session</b> → choose the course folder.</li>
+        <li><b>Scan:</b> Claude reads the folder and finds the exam facts and lectures.</li>
+        <li><b>Review:</b> fix what's wrong and answer what was missing. Under <b>Material</b> you can change what each file is (slides, reading, old exam…).</li>
+        <li><b>Build:</b> Claude writes a question bank and flashcards for every lecture. This takes a few minutes.</li>
+      </ol></div>
+
+    <div class="card"><h2>3 · Study</h2>
+      <ul class="tips">
+        <li><b>Continue</b> on the overview always picks the most useful next step.</li>
+        <li><b>Mock</b> = a full exam, <b>drill</b> = short and focused (a few lectures or only weak spots). Unseen questions come first, and nothing repeats until you've seen the whole bank.</li>
+        <li><b>Weak spots</b> are topics you lost points on. A topic leaves the list after you get it fully right twice in a row.</li>
+        <li><b>Generate more</b> (Practice) adds new questions plus reworded versions of your weak spots, so you learn the fact and not the answer option.</li>
+        <li><b>XP</b> comes from mocks, drills and flashcards. Study every day to keep your 🔥 streak.</li>
+        <li><b>Notes:</b> write down what teachers hint about the exam. Claude reads them before writing new questions.</li>
+      </ul></div>
+
+    <div class="card"><h2>Keyboard</h2>
+      <div class="keys2"><span><kbd>1</kbd>–<kbd>9</kbd> answer</span><span><kbd>Enter</kbd> next</span><span><kbd>Esc</kbd> back</span><span><kbd>⌘1</kbd>–<kbd>⌘8</kbd> sidebar</span><span><kbd>T</kbd>/<kbd>F</kbd> true/false cards</span><span><kbd>M</kbd> mark a card</span></div></div>
+
+    <div class="card"><h2>Already have an <code>exam/</code> folder?</h2>
+      <p class="muted">If the course folder has <code>exam/CLAUDE.md</code> with results, mocks and flashcards in the exam-study format, choose <b>Use it</b> during setup and skip the scan. Your old results, questions and cards come along.</p></div>
+  </div>`;
+}
+
 // Called by the Mac app after the native folder picker.
 window.folderPicked = (path) => addSession(path);
 
@@ -72,7 +127,7 @@ async function addSession(path) {
 }
 
 function sessionCard(s) {
-  const del = `<button class="del" data-del title="Delete session">×</button>`;
+  const del = `<button class="del" data-del title="Delete session" aria-label="Delete session"><svg viewBox="0 0 12 12"><path d="M2 2l8 8M10 2l-8 8"/></svg></button>`;
   if (!s.ready) return `<div class="card sessioncard" data-id="${s.id}">${del}<div class="code">SETUP</div><h2>${esc(s.title)}</h2><p class="muted small">${esc(s.path)}</p><p class="muted">${s.stage === "review" ? "Review the facts and build" : s.stage === "building" ? "Building" : "Not scanned yet"}</p></div>`;
   const days = s.daysLeft == null ? "No exam date" : s.daysLeft < 0 ? "Exam done" : s.daysLeft === 0 ? "Exam today" : `${s.daysLeft} days to exam`;
   return `<div class="card sessioncard" data-id="${s.id}">${del}
@@ -90,7 +145,7 @@ async function sessionView(sid, view, rest = []) {
     app.innerHTML = `<div class="shell"><nav class="side">
       <a class="back" href="#/">← Sessions</a><div class="course">${esc(facts.title || "New session")}</div>
       ${nav().map(([v, label], i) => `<a href="#/s/${sid}/${v}" data-v="${v}"><span>${label}</span><kbd>⌘${i + 1}</kbd></a>`).join("")}
-      <div id="jobslot"></div></nav><main id="view" class="page"></main></div>`;
+      <div id="jobslot"></div><a class="guidelink" href="#/guide">Guide</a></nav><main id="view" class="page"></main></div>`;
     pollJob();
   }
   if (!current.ready && !SETUP_NAV.some(([v]) => v === view)) view = "setup";
@@ -205,7 +260,7 @@ async function overview(root, sid) {
   $("#continue").onclick = (e) => { if (!e.target.closest("#discard")) doNext(sid, o.next.action); };
   $("#continue").onkeydown = (e) => e.key === "Enter" && doNext(sid, o.next.action);
   if ($("#discard")) $("#discard").onclick = async () => {
-    if (!confirm(`Discard ${o.current.name}? Questions you didn't answer count as unseen again.`)) return;
+    if (!(await ask(`Discard ${o.current.name}? Questions you didn't answer count as unseen again.`, { ok: "Discard", danger: true }))) return;
     await api.discard(sid);
     overview(root, sid);
   };
@@ -266,9 +321,9 @@ async function practice(root, sid) {
       <div class="row"><button class="ghost" id="more">Generate more questions</button><button class="ghost" id="morecards">Generate more flashcards</button></div></div>`;
   const picked = () => $$("#lecs .on").map((b) => b.dataset.k);
   $$("#lecs .chipbtn").forEach((b) => (b.onclick = () => b.classList.toggle("on")));
-  const confirmReplace = () => !q.quiz || confirm(`${q.quiz.name} is not finished. Discard it and start a new one?`);
-  $("#mock").onclick = () => confirmReplace() && startQuiz(sid, { kind: "mock", size: +$("#msize").value });
-  $("#drill").onclick = () => confirmReplace() && startQuiz(sid, { kind: "drill", size: +$("#dsize").value, lectures: picked(), weakOnly: $("#weakonly").checked });
+  const confirmReplace = async () => !q.quiz || ask(`${q.quiz.name} is not finished. Discard it and start a new one?`, { ok: "Start new", danger: true });
+  $("#mock").onclick = async () => (await confirmReplace()) && startQuiz(sid, { kind: "mock", size: +$("#msize").value });
+  $("#drill").onclick = async () => (await confirmReplace()) && startQuiz(sid, { kind: "drill", size: +$("#dsize").value, lectures: picked(), weakOnly: $("#weakonly").checked });
   $("#cards").onclick = () => (location.hash = `#/s/${sid}/cards`);
   $("#more").onclick = () => startJob(sid, "bank-more", picked());
   $("#morecards").onclick = () => startJob(sid, "deck-more", picked());
@@ -398,7 +453,7 @@ async function settings(root, sid) {
 }
 
 async function deleteSession(sid) {
-  if (!confirm("Delete this session and all its progress in Exam Studio? The course folder is not touched.")) return;
+  if (!(await ask("Are you sure? This deletes the session and all its progress in Exam Studio. The course folder is not touched.", { ok: "Delete", danger: true }))) return;
   try {
     await api.removeSession(sid);
     if (location.hash === "#/" || !location.hash) route(); else location.hash = "#/";

@@ -365,6 +365,12 @@ class AppFlowTest(unittest.TestCase):
         q = self.app.course(self.sid).read("progress.json")["q"]
         self.assertEqual((q["mock-01-01"]["drawn"], q["mock-01-02"]["drawn"]), (2, 1))
 
+    def test_totals_add_up_over_sessions(self):
+        self.app.import_exam(self.sid)
+        self.app.card_answer(self.sid, {"id": "L1-01", "choice": 0, "run": 1})
+        totals = self.app.sessions()["totals"]
+        self.assertEqual((totals["level"]["xp"], totals["quizzes"], totals["cards"]), (10, 1, 1))
+
     def test_delete_removes_app_data_but_not_the_course_folder(self):
         self.app.import_exam(self.sid)
         store = self.app.course(self.sid).store

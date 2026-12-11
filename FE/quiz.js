@@ -1,6 +1,6 @@
 // In-app mock/drill: a port of the exam-mock engine (single, multiple, matching, ADHD mode, blocks of 10).
 import { api } from "./api.js";
-import { $, $$, bar, esc, level, safe, seeded, shuffled, toast } from "./ui.js";
+import { $, $$, ask, bar, esc, level, safe, seeded, shuffled, toast } from "./ui.js";
 
 const ADHD_KEY = "studio-adhd";
 const maxOf = (q) => (q.t === "s" ? 1 : q.t === "m" ? q.pick : q.items.length);
@@ -65,7 +65,7 @@ export function renderQuiz(root, sid, quiz, onExit) {
     if ($("#next", root)) $("#next", root).onclick = () => go(idx + 1);
     $("#grade", root).onclick = grade;
     $("#discard", root).onclick = async () => {
-      if (!confirm("Discard this quiz? Answers are lost and nothing is logged.")) return;
+      if (!(await ask("Discard this quiz? Your answers are lost and nothing is logged.", { ok: "Discard", danger: true }))) return;
       await api.discard(sid);
       onExit();
     };
@@ -171,7 +171,7 @@ export function renderQuiz(root, sid, quiz, onExit) {
 
   async function grade() {
     const left = qs.filter((q) => !answered(q, answers[q.id])).length;
-    if (left && !confirm(`${left} questions are unanswered. Grade anyway?`)) return;
+    if (left && !(await ask(`${left} questions are unanswered. Grade anyway?`, { ok: "Grade" }))) return;
     clearTimeout(saveTimer);
     await api.saveAnswers(sid, answers);
     const result = await api.grade(sid);
