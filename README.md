@@ -23,13 +23,15 @@ python3 BE/server.py        # then open http://localhost:8770
 
 In the browser, **New session** asks you to type the full path to your course folder (e.g. `/home/you/courses/security`).
 
+**Linux:** the same works, or run `./exam-studio.sh`, which starts the server and opens it in a Chromium-based browser window (falls back to your default browser).
+
 **macOS:** the same works, or double-click `Exam Studio.command`, or build a native app with a folder picker:
 
 ```sh
 ./mac/build.sh              # builds "Exam Studio.app" next to this README
 ```
 
-The server stops by itself about a minute after the last window closes, and kills any running Claude job when it does. `STUDIO_PORT` and `STUDIO_DATA` change the port and the data folder.
+The server stops by itself about three minutes after the last window closes, and kills any running Claude job when it does. `STUDIO_PORT` and `STUDIO_DATA` change the port and the data folder.
 
 ## How it works
 

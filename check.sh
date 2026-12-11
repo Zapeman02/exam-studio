@@ -1,4 +1,4 @@
-#!/bin/zsh
+#!/usr/bin/env bash
 set -e
 cd "$(dirname "$0")"
 export PYTHONDONTWRITEBYTECODE=1
