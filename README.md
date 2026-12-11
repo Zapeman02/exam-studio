@@ -31,7 +31,7 @@ In the browser, **New session** asks you to type the full path to your course fo
 ./mac/build.sh              # builds "Exam Studio.app" next to this README
 ```
 
-The server stops by itself about a minute after the last window closes, and kills any running Claude job when it does. `STUDIO_PORT` and `STUDIO_DATA` change the port and the data folder.
+The server stops by itself about three minutes after the last window closes, and kills any running Claude job when it does. `STUDIO_PORT` and `STUDIO_DATA` change the port and the data folder.
 
 ## How it works
 

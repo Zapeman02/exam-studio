@@ -22,7 +22,7 @@ from session import ROLES, Course
 ROOT = Path(__file__).resolve().parent.parent
 DATA = Path(os.environ.get("STUDIO_DATA", ROOT / "data"))
 PORT = int(os.environ.get("STUDIO_PORT", "8770"))
-AUTO_EXIT_SECONDS = float(os.environ.get("STUDIO_AUTO_EXIT", "60"))
+AUTO_EXIT_SECONDS = float(os.environ.get("STUDIO_AUTO_EXIT", "180"))  # hidden Chromium windows throttle the 15 s heartbeat to ~1/min
 DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 LECTURE = re.compile(r"^[A-Za-z0-9]{1,12}$")
 HIDDEN = ("a", "e", "answer", "rubric")
