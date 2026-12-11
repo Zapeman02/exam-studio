@@ -9,6 +9,10 @@ const NAV = [
 ];
 const SETUP_NAV = [["setup", "Setup"], ["material", "Material"], ["notes", "Notes"]];
 const app = $("#app");
+// ⌘ on Mac, Ctrl elsewhere
+const MAC = /Mac/.test(navigator.platform);
+const MOD = MAC ? "⌘" : "Ctrl+";
+const mod = (e) => (MAC ? e.metaKey : e.ctrlKey);
 let current = { sid: null, title: "", ready: false };
 const nav = () => (current.ready ? NAV : SETUP_NAV);
 
@@ -17,7 +21,7 @@ api.heartbeat().catch(() => {});
 
 window.addEventListener("hashchange", route);
 document.addEventListener("keydown", (e) => {
-  if (e.metaKey && /^[1-9]$/.test(e.key) && current.sid && nav()[+e.key - 1]) {
+  if (mod(e) && /^[1-9]$/.test(e.key) && current.sid && nav()[+e.key - 1]) {
     e.preventDefault();
     location.hash = `#/s/${current.sid}/${nav()[+e.key - 1][0]}`;
   }
@@ -52,7 +56,7 @@ async function home() {
       <button class="card newcard" id="new"><span class="plus">+</span><span>New session</span><span class="muted small">Choose a course folder</span></button>
     </div>
     <div class="card pathform" id="pathform" hidden><h2>Course folder</h2><p class="muted">The folder with the course material: slides, readings, study guide</p>
-      <div class="row"><input id="path" placeholder="/Users/…/course" spellcheck="false"><button id="add">Open</button></div><p class="error" id="err"></p></div>
+      <div class="row"><input id="path" placeholder="${MAC ? "/Users" : "/home"}/…/course" spellcheck="false"><button id="add">Open</button></div><p class="error" id="err"></p></div>
   </div>`;
   $$(".sessioncard").forEach((el) => (el.onclick = (e) => {
     if (e.target.closest("[data-del]")) return deleteSession(el.dataset.id);
@@ -106,7 +110,7 @@ function guide() {
       </ul></div>
 
     <div class="card"><h2>Keyboard</h2>
-      <div class="keys2"><span><kbd>1</kbd>–<kbd>9</kbd> answer</span><span><kbd>Enter</kbd> next</span><span><kbd>Esc</kbd> back</span><span><kbd>⌘1</kbd>–<kbd>⌘8</kbd> sidebar</span><span><kbd>T</kbd>/<kbd>F</kbd> true/false cards</span><span><kbd>M</kbd> mark a card</span></div></div>
+      <div class="keys2"><span><kbd>1</kbd>–<kbd>9</kbd> answer</span><span><kbd>Enter</kbd> next</span><span><kbd>Esc</kbd> back</span><span><kbd>${MOD}1</kbd>–<kbd>${MOD}8</kbd> sidebar</span><span><kbd>T</kbd>/<kbd>F</kbd> true/false cards</span><span><kbd>M</kbd> mark a card</span></div></div>
 
     <div class="card"><h2>Already have an <code>exam/</code> folder?</h2>
       <p class="muted">If the course folder has <code>exam/CLAUDE.md</code> with results, mocks and flashcards in the exam-study format, choose <b>Use it</b> during setup and skip the scan. Your old results, questions and cards come along.</p></div>
@@ -144,7 +148,7 @@ async function sessionView(sid, view, rest = []) {
     current = { sid, title: facts.title, ready: facts.stage === "ready" };
     app.innerHTML = `<div class="shell"><nav class="side">
       <a class="back" href="#/">← Sessions</a><div class="course">${esc(facts.title || "New session")}</div>
-      ${nav().map(([v, label], i) => `<a href="#/s/${sid}/${v}" data-v="${v}"><span>${label}</span><kbd>⌘${i + 1}</kbd></a>`).join("")}
+      ${nav().map(([v, label], i) => `<a href="#/s/${sid}/${v}" data-v="${v}"><span>${label}</span><kbd>${MOD}${i + 1}</kbd></a>`).join("")}
       <div id="jobslot"></div><a class="guidelink" href="#/guide">Guide</a></nav><main id="view" class="page"></main></div>`;
     pollJob();
   }
@@ -409,7 +413,7 @@ async function notes(root, sid) {
   let timer = null;
   const save = () => api.saveNotes(sid, area.value).then(() => ($("#state").textContent = "Saved")).catch((e) => toast(e.message));
   area.oninput = () => { $("#state").textContent = "…"; clearTimeout(timer); timer = setTimeout(save, 800); };
-  area.onkeydown = (e) => { if (e.metaKey && e.key === "s") { e.preventDefault(); clearTimeout(timer); save(); } };
+  area.onkeydown = (e) => { if (mod(e) && e.key === "s") { e.preventDefault(); clearTimeout(timer); save(); } };
 }
 
 async function settings(root, sid) {
