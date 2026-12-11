@@ -13,11 +13,17 @@ Claude writes the questions and flashcards from your course material through the
 
 ## Run
 
+**Linux, Windows or any OS** (in your browser):
+
 ```sh
+git clone https://github.com/Zapeman02/exam-studio
+cd exam-studio
 python3 BE/server.py        # then open http://localhost:8770
 ```
 
-Or double-click `Exam Studio.command`, or build the Mac app:
+In the browser, **New session** asks you to type the full path to your course folder (e.g. `/home/you/courses/security`).
+
+**macOS:** the same works, or double-click `Exam Studio.command`, or build a native app with a folder picker:
 
 ```sh
 ./mac/build.sh              # builds "Exam Studio.app" next to this README
@@ -54,7 +60,7 @@ exam/slide-summary.html           shown under Course summary
 python3 -m venv .venv
 .venv/bin/pip install playwright
 .venv/bin/playwright install chromium
-./check.sh                  # unit tests + UI tests
+./check.sh                  # unit tests + UI tests (no zsh? run: bash check.sh)
 ```
 
 Layout: `BE/` Python server (`server.py` routes, `session.py` storage and import, `bank.py` drawing, `grading.py` scoring and XP, `claude.py` jobs and prompts, `traps.py` hidden-text check), `FE/` plain HTML/CSS/JS, `mac/` Swift wrapper, `e2e/` Playwright tests.
