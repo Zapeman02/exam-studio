@@ -211,6 +211,8 @@ class App:
             facts["ilos"] = [{"text": i.strip(), "lectures": old.get(i.strip(), [])} for i in body["ilos"] if i.strip()]
             if facts["ilos"] and not facts["iloSource"]:
                 facts["iloSource"] = "typed in"
+            if not facts["ilos"]:
+                facts["iloSource"] = ""
         if "lectures" in body:
             lectures = body["lectures"]
             if not isinstance(lectures, list) or not all(isinstance(k, str) and LECTURE.match(k) for k in lectures):
@@ -453,6 +455,10 @@ class App:
         lectures = facts["lectures"]
         if kind == "scan":
             work = claude.scan(c)
+        elif kind == "infer-ilos":
+            if not lectures:
+                raise HttpError(400, "Add the lectures first")
+            work = claude.infer_ilos(c)
         elif kind == "build":
             if not lectures:
                 raise HttpError(400, "Add at least one lecture first")

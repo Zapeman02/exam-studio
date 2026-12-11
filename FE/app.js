@@ -166,6 +166,7 @@ const MISSING = {
   language: ["What language is the exam in?", () => `<input data-f="language" placeholder="English">`],
   oldExamUse: ["How do you want to use the old exams?", () => `<button class="ghost" data-pick="oldExamUse" data-val="benchmark">Benchmark: keep them hidden, take them as real tests</button><button class="ghost" data-pick="oldExamUse" data-val="source">Source: follow their topics and style</button>`],
   ilos: ["No learning outcomes (ILOs) were found in the folder. Copy them from the course syllabus (kursplan) or Canvas and paste them here, one per line. Every question is written to test one of them.", () => `<textarea data-f="ilos" rows="5" placeholder="After the course, the student should be able to …"></textarea>`],
+
 };
 
 async function setup(root, sid) {
@@ -184,7 +185,7 @@ async function setup(root, sid) {
   } else {
     const questions = (f.missing || []).filter((m) => MISSING[m]);
     const uncovered = f.ilos.length ? f.lectures.filter((k) => !f.ilos.some((i) => !i.lectures.length || i.lectures.includes(k))) : [];
-    body = `${questions.length ? `<div class="card"><h2>Missing info</h2><div class="qcards">${questions.map((m) => `<div class="qcardsmall" data-m="${m}"><div class="qq">${MISSING[m][0]}</div><div class="row">${MISSING[m][1]()}</div>${["examDate", "gradeLimits", "language", "ilos"].includes(m) ? `<div class="row"><button class="ghost small" data-save="${m}">Save</button></div>` : ""}</div>`).join("")}</div></div>` : ""}
+    body = `${questions.length ? `<div class="card"><h2>Missing info</h2><div class="qcards">${questions.map((m) => `<div class="qcardsmall" data-m="${m}"><div class="qq">${MISSING[m][0]}</div><div class="row">${MISSING[m][1]()}</div>${["examDate", "gradeLimits", "language", "ilos"].includes(m) ? `<div class="row"><button class="ghost small" data-save="${m}">Save</button>${m === "ilos" ? `<button class="link" id="infer" ${running ? "disabled" : ""}>There are none: let Claude work them out from the slides</button>` : ""}</div>` : ""}</div>`).join("")}</div></div>` : ""}
       <div class="card form"><h2>Course facts</h2>
         <div class="two"><label class="field">Title <input id="title" value="${esc(f.title)}"></label><label class="field">Code <input id="code" value="${esc(f.code)}"></label></div>
         <div class="two"><label class="field">Exam date <input id="date" type="date" value="${esc(f.examDate)}"></label><label class="field">Exam language <input id="lang" value="${esc(f.language)}"></label></div>
@@ -193,6 +194,7 @@ async function setup(root, sid) {
         <label class="field">Lectures <input id="lectures" value="${esc(f.lectures.join(", "))}" placeholder="L1, L2, L3"></label>
         ${f.lectures.length ? `<div class="lecinfo">${f.lectures.map((k) => `<div><span class="chip">${esc(k)}</span> ${esc(f.lectureInfo?.[k]?.title || "")} <span class="muted small">${esc((f.slugs?.[k] || []).join(" · "))}</span></div>`).join("")}</div>` : ""}
         <div class="field">Learning outcomes <span class="muted small">Every question and card is written to test one of these.${f.iloSource ? ` From: ${esc(f.iloSource)}` : ""}</span>
+          ${f.iloSource.startsWith("assumed") ? `<p class="warnline small">Assumed, not from the teacher. Read them and fix anything that doesn't match the course (Settings after the build).</p>` : ""}
           ${f.ilos.length ? `<div class="ilolist">${f.ilos.map((i, n) => `<div class="ilotext"><b>ILO ${n + 1}</b> ${esc(i.text)} ${(i.lectures.length ? i.lectures : ["all lectures"]).map((k) => `<span class="chip">${esc(k)}</span>`).join(" ")}</div>`).join("")}</div>` : `<p class="bad small">No learning outcomes yet. Add them above before you build.</p>`}
           ${uncovered.length ? `<p class="bad small">No learning outcome covers ${uncovered.map(esc).join(", ")}. Those lectures get no questions tied to an ILO.</p>` : ""}</div>
         ${[f.sources, f.emphasis, f.hints, f.conflicts].some((x) => x?.length) ? `<details class="found"><summary>More that Claude found</summary>${list("Sources of truth (priority order)", f.sources)}${list("Emphasis", f.emphasis)}${list("Teacher hints", f.hints)}${list("Slide vs reading conflicts", f.conflicts)}</details>` : ""}
@@ -211,6 +213,7 @@ async function setup(root, sid) {
   if ($("#rescan")) $("#rescan").onclick = () => startJob(sid, "scan");
   if ($("#build")) $("#build").onclick = job_("build");
   if ($("#savefacts")) $("#savefacts").onclick = () => saveFacts(false);
+  if ($("#infer")) $("#infer").onclick = async () => { await saveFacts(true); startJob(sid, "infer-ilos"); };
   $$("[data-pick]", root).forEach((b) => (b.onclick = () => answer({ [b.dataset.pick]: b.dataset.val })));
   $$("[data-save]", root).forEach((b) => (b.onclick = () => {
     const card = b.closest(".qcardsmall"), m = b.dataset.save;
@@ -253,7 +256,7 @@ async function overview(root, sid) {
       <div class="card stat"><div class="big ${o.predicted ? level(o.predicted.pct, limits) : ""}">${o.predicted ? o.predicted.grade : "–"}</div>
         <div class="muted small">${o.predicted ? `Predicted grade<br>${o.predicted.pct} % in your last ${o.predicted.from} mock${o.predicted.from > 1 ? "s" : ""}` : "Predicted grade<br>after your first mock"}</div></div>
     </div>
-    ${!f.ilos.length ? `<div class="card banner"><div><b>No learning outcomes.</b> <span class="muted">New questions can't be tied to what the exam tests. Paste them from the course syllabus or Canvas.</span></div><a class="btnlink" href="#/s/${sid}/settings">Add them</a></div>` : ""}
+    ${!f.ilos.length ? `<div class="card banner"><div><b>No learning outcomes.</b> <span class="muted">New questions can't be tied to what the exam tests. Paste them from the course syllabus or Canvas, or let Claude work them out from the slides.</span></div><div class="row"><a class="btnlink" href="#/s/${sid}/settings">Add them</a><button class="ghost" id="inferilos">Work them out</button></div></div>` : ""}
     ${o.bank.low ? `<div class="card banner"><div><b>You've used ${o.bank.usedPct} % of the question bank.</b> <span class="muted">Generate more so mocks don't repeat.</span></div><button id="more">Generate more</button></div>` : ""}
     <div class="ovgrid two">
       <div class="card"><h2>Your lectures</h2><div class="bars">${o.mastery.map((m) => `<div class="lrow"><span>${esc(m.k)}</span>${bar(m.pct, m.pct == null ? "" : level(m.pct, limits))}<span class="n">${m.pct == null ? "–" : m.pct + " %"}</span></div>`).join("")}</div></div>
@@ -269,6 +272,7 @@ async function overview(root, sid) {
     overview(root, sid);
   };
   if ($("#more")) $("#more").onclick = () => startJob(sid, "bank-more");
+  if ($("#inferilos")) $("#inferilos").onclick = () => startJob(sid, "infer-ilos");
 }
 
 const hud = (o) => `<div class="hud" title="XP comes from everything you do in this course: mocks, drills and flashcards"><span class="pill gold">Level ${o.level.level}</span><span class="pill">${o.level.xp} XP</span><span class="pill ${o.streak >= 3 ? "hot" : ""}">🔥 ${o.streak} day${o.streak === 1 ? "" : "s"}</span></div>`;
@@ -430,7 +434,7 @@ async function settings(root, sid) {
       <label class="field">Exam language <input id="lang" value="${esc(f.language)}"></label>
       <label class="field">Grade 3 / 4 / 5 at (%) <span class="row">${f.gradeLimits.map((g, i) => `<input class="lim" type="number" data-i="${i}" value="${g}">`).join("")}</span></label>
       <label class="field">Mock size <input id="size" type="number" min="5" max="150" value="${f.mockSize}"></label>
-      <label class="field">Learning outcomes, one per line <span class="muted small">Copied from the course syllabus or Canvas.${f.iloSource ? ` From: ${esc(f.iloSource)}` : ""}</span>
+      <label class="field">Learning outcomes, one per line <span class="muted small">Copied from the course syllabus or Canvas.${f.iloSource ? ` From: ${esc(f.iloSource)}` : ""}</span>${f.iloSource.startsWith("assumed") ? `<span class="warnline small">Assumed by Claude, not from the teacher.</span>` : ""}
         <textarea id="ilos" rows="6">${esc(f.ilos.map((i) => i.text).join("\n"))}</textarea></label>
       <div class="field">Questions per lecture in a mock <span class="muted small">(empty = proportional to the bank)</span>
         <div class="weights">${lectures.map((k) => `<label>${esc(k)} <input type="number" min="0" data-k="${esc(k)}" value="${f.weighting?.[k] ?? ""}"></label>`).join("")}</div></div>
@@ -472,7 +476,7 @@ async function deleteSession(sid) {
 
 // Claude jobs
 
-const JOB_NAMES = { scan: "Scanning course", build: "Building course", "bank-more": "New questions", "deck-more": "New flashcards" };
+const JOB_NAMES = { scan: "Scanning course", build: "Building course", "bank-more": "New questions", "deck-more": "New flashcards", "infer-ilos": "Learning outcomes" };
 
 async function startJob(sid, kind, lectures = []) {
   try {

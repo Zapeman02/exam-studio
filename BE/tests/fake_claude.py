@@ -9,6 +9,8 @@ if "You set up exam studying" in prompt:
               "lectures": [{"k": "L1", "title": "Intro", "files": ["lectures/L1-intro.md"], "topics": ["alpha"]}],
               "ilos": [{"text": "Explain alpha", "lectures": ["L1"]}], "sources": ["Slides"],
               "roles": {"lectures/L1-intro.md": "slides"}, "missing": ["examDate"]}
+elif "has no published intended learning outcomes" in prompt:
+    answer = {"ilos": [{"text": "explain alpha", "lectures": ["L1", "L99"]}, {"text": ""}]}
 else:
     answer = {"items": [
         {"ilo": 1, "s": "alpha", "h": "A", "q": "Which is alpha?", "t": "s", "o": ["a", "b", "c"], "a": 0, "e": "A is alpha."},

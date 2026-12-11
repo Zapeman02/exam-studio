@@ -377,6 +377,21 @@ class AppFlowTest(unittest.TestCase):
         with self.assertRaises(self.server.HttpError):
             self.app.start_job(self.sid, {"kind": "build"})
 
+    def test_without_teacher_ilos_claude_works_them_out_and_build_is_allowed(self):
+        c = self.app.course(self.sid)
+        facts = c.read("session.json")
+        facts.update({"lectures": ["L1"], "missing": ["ilos"], "stage": "review"})
+        c.write("session.json", facts)
+        with FakeClaude():
+            self.app.start_job(self.sid, {"kind": "infer-ilos"})
+            self.assertEqual(self.wait_job()["status"], "done")
+            facts = c.read("session.json")
+            self.assertEqual(facts["ilos"], [{"text": "explain alpha", "lectures": ["L1"]}])
+            self.assertTrue(facts["iloSource"].startswith("assumed"))
+            self.assertEqual(facts["missing"], [])
+            self.app.start_job(self.sid, {"kind": "build"})
+            self.assertEqual(self.wait_job()["status"], "done")
+
     def test_editing_ilos_keeps_their_lectures(self):
         self.app.import_exam(self.sid)
         self.app.save_settings(self.sid, {"ilos": ["explain alpha and beta", "a new one"]})
