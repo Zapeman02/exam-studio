@@ -335,3 +335,12 @@ button.dangerbtn { background: var(--bad); color: #2a1206; }
 @media (max-width: 860px) { .ilo { grid-template-columns: 1fr; gap: 6px; } }
 #ilos { width: 100%; }
 .warnline { color: var(--part); margin: 6px 0 0; }
+.ropts { display: grid; gap: 6px; }
+.ropt { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; font-size: 14px; }
+.ropt.ok { border-color: var(--ok); background: var(--okbg); }
+.ropt.bad { border-color: var(--bad); background: var(--badbg); }
+.ropt.miss { border: 1px dashed var(--ok); }
+.rmark { flex: none; font-size: 12px; font-weight: 700; }
+.rmark.ok, .rmark.miss { color: var(--ok); } .rmark.bad { color: var(--bad); }
+.rfix { margin-top: 4px; font-size: 13px; color: var(--ok); }
+details.exp summary { cursor: pointer; font-weight: 650; }

@@ -202,16 +202,21 @@ export function renderQuiz(root, sid, quiz, onExit) {
   draw();
 }
 
-function answerText(q, a) {
-  if (q.t === "s") return a == null ? "No answer" : safe(q.o[a]);
-  if (q.t === "m") return a?.length ? a.map((j) => safe(q.o[j])).join("<br>") : "No answer";
-  return q.items.map((it, i) => `${safe(it)} → ${a?.[i] != null ? safe(q.o[a[i]]) : "—"}`).join("<br>");
-}
-
-function rightText(q) {
-  if (q.t === "s") return safe(q.o[q.a]);
-  if (q.t === "m") return q.a.map((j) => safe(q.o[j])).join("<br>");
-  return q.items.map((it, i) => `${safe(it)} → ${safe(q.o[q.a[i]])}`).join("<br>");
+// One line per option: what you picked and what was right, marked Correct / Wrong / Missed.
+function reviewOptions(q, a, noAnswers) {
+  const mark = (st) => (st ? `<span class="rmark ${st}">${{ ok: "✓ Correct", bad: "✗ Wrong", miss: "Missed" }[st]}</span>` : "");
+  if (q.t === "x") return `<div class="ropts">${q.items.map((it, i) => {
+    const mine = a?.[i], right = q.a[i], st = noAnswers ? "" : mine === right ? "ok" : "bad";
+    const pick = noAnswers ? safe(q.o[right]) : mine != null ? safe(q.o[mine]) : "No answer";
+    const fix = st === "bad" ? `<div class="rfix">Right: ${safe(q.o[right])}</div>` : "";
+    return `<div class="ropt ${st}"><div><b>${safe(it)}</b> → ${pick}${fix}</div>${mark(st)}</div>`;
+  }).join("")}</div>`;
+  const picked = new Set(q.t === "m" ? a || [] : a == null ? [] : [a]);
+  const right = new Set(q.t === "m" ? q.a : [q.a]);
+  return `<div class="ropts">${q.o.map((o, j) => {
+    const st = noAnswers ? (right.has(j) ? "ok" : "") : picked.has(j) ? (right.has(j) ? "ok" : "bad") : right.has(j) ? "miss" : "";
+    return `<div class="ropt ${st}"><div>${safe(o)}</div>${mark(st)}</div>`;
+  }).join("")}${!noAnswers && !picked.size ? `<p class="muted small">You didn't answer.</p>` : ""}</div>`;
 }
 
 // Result of a quiz just graded, or of one from the history (r.xp is then undefined).
@@ -225,8 +230,8 @@ export function renderResult(root, sid, r) {
     return `<div class="lost" data-st="${st}">
       <div class="meta"><span class="num">${x.n}</span><span>${safe(x.q.h || "")}</span><span class="chip">${esc(x.k)}</span><span class="chip ${st}">${x.p}/${x.m}p</span></div>
       <p class="qtext">${safe(x.q.q)}</p>
-      <div class="cmp ${r.noAnswers ? "one" : ""}">${r.noAnswers ? "" : `<div><div class="lbl">Your answer</div>${answerText(x.q, x.answer)}</div>`}<div><div class="lbl ok">Correct</div>${rightText(x.q)}</div></div>
-      ${x.q.e ? `<div class="exp">${safe(x.q.e)}</div>` : ""}</div>`;
+      ${["s", "m", "x"].includes(x.q.t) ? reviewOptions(x.q, x.answer, r.noAnswers) : ""}
+      ${x.q.e ? `<details class="exp"><summary>Why</summary>${safe(x.q.e)}</details>` : ""}</div>`;
   };
   root.innerHTML = `<div class="result">
     ${fresh ? "" : `<a class="backlink" href="#/s/${sid}/history">← History</a>`}
