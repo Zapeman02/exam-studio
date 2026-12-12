@@ -344,3 +344,6 @@ button.dangerbtn { background: var(--bad); color: #2a1206; }
 .rmark.ok, .rmark.miss { color: var(--ok); } .rmark.bad { color: var(--bad); }
 .rfix { margin-top: 4px; font-size: 13px; color: var(--ok); }
 details.exp summary { cursor: pointer; font-weight: 650; }
+.celebrate { position: fixed; left: 50%; top: 38%; transform: translate(-50%, -50%); z-index: 60; pointer-events: none; text-align: center; background: var(--card); border: 2px solid var(--gold); color: var(--gold); padding: 18px 34px; border-radius: 18px; font-size: 26px; font-weight: 800; line-height: 1.4; box-shadow: 0 12px 40px rgba(0, 0, 0, .35); animation: celebrate 2.4s ease forwards; }
+@keyframes celebrate { 0% { opacity: 0; transform: translate(-50%, -50%) scale(.6); } 12% { opacity: 1; transform: translate(-50%, -50%) scale(1.08); } 20% { transform: translate(-50%, -50%) scale(1); } 80% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -60%) scale(1); } }
+@media (prefers-reduced-motion: reduce) { .celebrate { animation: none; } }

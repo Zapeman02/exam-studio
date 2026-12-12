@@ -138,6 +138,23 @@ class UiTest(unittest.TestCase):
         self.page.keyboard.press("Enter")
         self.page.wait_for_selector(".flip:not(.flipped)")
 
+    def test_flashcard_filters_combine_lectures_and_counts_update(self):
+        self.go(f"s/{self.sid}/cards")
+        self.page.wait_for_selector(".copts .opt")
+        chips = self.page.locator(".chips [data-k]:not([data-k=all])")
+        if chips.count() >= 2:
+            chips.nth(0).click()
+            self.page.locator(".chips [data-k]:not([data-k=all])").nth(1).click()
+            self.assertEqual(self.page.locator(".chips .chipbtn.on").count(), 2)
+            self.page.click(".chips [data-k=all]")
+            self.assertEqual(self.page.locator(".chips .chipbtn.on").count(), 1)
+        self.page.click("[data-n='10']")
+        self.assertIn("on", self.page.get_attribute("[data-n='10']", "class"))
+        before = int(self.page.inner_text("[data-p=new] .n"))
+        self.page.keyboard.press("1")
+        self.page.wait_for_selector(".flip.flipped .verdict")
+        self.assertEqual(int(self.page.inner_text("[data-p=new] .n")), before - 1)
+
     def test_notes_autosave_in_app_data(self):
         self.go(f"s/{self.sid}/notes")
         self.page.fill("#notes", "# Notes\n\nTeacher said: focus on L2.\n")

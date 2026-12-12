@@ -1,14 +1,16 @@
-// Flashcards from deck.json: flip on answer, right/wrong/marked piles, lecture filter, XP and runs.
+// Flashcards from deck.json: flip on answer, right/wrong/marked piles, lecture filter, XP and streaks.
 import { api } from "./api.js";
 import { $, $$, esc, safe, shuffled, toast } from "./ui.js";
 
 const PILES = { all: "All", new: "New", wrong: "Wrong", marked: "Marked", right: "Right" };
+const SIZES = [10, 20, 30, 50, 0];
 
 export function renderCards(root, sid, data) {
   const cards = data.cards;
   const st = data.state;
   let lvl = data.level;
-  let lecture = "all", pile = "all";
+  let record = data.bestRun || 0;
+  let chosen = new Set(), pile = "all", size = 0;
   let queue = [], pos = 0, answered = false, round;
   const lectures = [...new Set(cards.map((c) => c.k))];
 
@@ -16,13 +18,13 @@ export function renderCards(root, sid, data) {
     const s = st[c.id] || {};
     return p === "all" || (p === "new" && !s.last) || (p === "wrong" && s.last === "w") || (p === "right" && s.last === "r") || (p === "marked" && s.flag);
   };
-  const filtered = (p = pile) => cards.filter((c) => (lecture === "all" || c.k === lecture) && inPile(c, p));
+  const filtered = (p = pile) => cards.filter((c) => (!chosen.size || chosen.has(c.k)) && inPile(c, p));
 
   function start() {
     const list = filtered();
-    queue = shuffled(list.length).map((i) => list[i]);
+    queue = shuffled(list.length).map((i) => list[i]).slice(0, size || undefined);
     pos = 0;
-    round = { right: 0, wrong: 0, run: 0, best: 0, xp: 0, requeued: new Set() };
+    round = { right: 0, wrong: 0, run: 0, best: 0, xp: 0, requeued: new Set(), recordShown: false };
     frame();
     show();
   }
@@ -33,24 +35,36 @@ export function renderCards(root, sid, data) {
       return;
     }
     root.innerHTML = `<div class="cardsview">
-      <div class="hud"><span class="pill gold" id="lvl"></span><span class="pill" id="xp"></span><span class="pill" id="run"></span><div class="xpbar"><div id="xpfill"></div></div></div>
+      <div class="hud"><span class="pill gold" id="lvl"></span><span class="pill" id="xp"></span><span class="pill" id="run"></span><span class="pill" id="record"></span><div class="xpbar"><div id="xpfill"></div></div></div>
       <div class="filters">
-        <div class="chips">${["all", ...lectures].map((k) => `<button class="chipbtn ${k === lecture ? "on" : ""}" data-k="${k}">${k === "all" ? "All lectures" : esc(k)}</button>`).join("")}</div>
+        <div class="chips">${["all", ...lectures].map((k) => `<button class="chipbtn ${(k === "all" ? !chosen.size : chosen.has(k)) ? "on" : ""}" data-k="${esc(k)}">${k === "all" ? "All lectures" : esc(k)}</button>`).join("")}</div>
+        <div class="seg">${SIZES.map((n) => `<button class="${n === size ? "on" : ""}" data-n="${n}">${n ? `${n} cards` : "All cards"}</button>`).join("")}</div>
         <div class="seg">${Object.entries(PILES).map(([p, label]) => `<button class="${p === pile ? "on" : ""}" data-p="${p}">${label} <span class="n">${filtered(p).length}</span></button>`).join("")}</div>
       </div>
       <div class="cprog"><span id="count"></span><span id="score" class="muted"></span></div>
       <div id="area"></div>
     </div>`;
-    $$("[data-k]", root).forEach((b) => (b.onclick = () => { lecture = b.dataset.k; start(); }));
+    $$("[data-k]", root).forEach((b) => (b.onclick = () => {
+      const k = b.dataset.k;
+      if (k === "all") chosen.clear();
+      else chosen.has(k) ? chosen.delete(k) : chosen.add(k);
+      start();
+    }));
     $$("[data-p]", root).forEach((b) => (b.onclick = () => { pile = b.dataset.p; start(); }));
+    $$("[data-n]", root).forEach((b) => (b.onclick = () => { size = +b.dataset.n; start(); }));
     hud();
+  }
+
+  function counts() {
+    $$("[data-p]", root).forEach((b) => { $(".n", b).textContent = filtered(b.dataset.p).length; });
   }
 
   function hud() {
     if (!$("#lvl", root)) return;
     $("#lvl", root).textContent = `Level ${lvl.level}`;
     $("#xp", root).textContent = `${lvl.xp} XP`;
-    $("#run", root).textContent = `🔥 ${round?.run || 0}`;
+    $("#run", root).textContent = `🔥 Streak ${round?.run || 0}`;
+    $("#record", root).textContent = `🏆 Best ${record}`;
     $("#run", root).classList.toggle("hot", (round?.run || 0) >= 5);
     $("#xpfill", root).style.width = `${Math.min(100, (100 * (lvl.xp - lvl.from)) / (lvl.to - lvl.from))}%`;
   }
@@ -94,13 +108,19 @@ export function renderCards(root, sid, data) {
     $(`.copts .opt[data-i="${c.a}"]`, area).classList.add("ok");
     if (!ok) $(`.copts .opt[data-i="${i}"]`, area).classList.add("bad");
     $("#back", area).innerHTML = `<div class="verdict ${ok ? "ok" : "bad"}">${ok ? "Right" : "Wrong"}</div><p class="cq small">${safe(c.o[c.a])}</p><div class="exp">${safe(c.e || "")}</div>
-      <div class="gain">+${res.gain} XP${ok && round.run > 1 ? ` · run ${round.run}` : ""}${!ok ? " · comes back later this round" : ""}</div>`;
+      <div class="gain">+${res.gain} XP${ok && round.run > 1 ? ` · streak ${round.run}` : ""}${!ok ? " · comes back later this round" : ""}</div>`;
     $("#flip", area).classList.add("flipped");
     $("#next", area).disabled = false;
     $("#next", area).focus();
-    if (ok && round.run % 5 === 0) toast(`🔥 ${round.run} in a row!`);
+    const newRecord = ok && round.run > record;
+    if (newRecord) record = round.run;
+    const lines = [];
+    if (ok && round.run % 10 === 0) lines.push(`🔥 ${round.run} streak!`);
+    if (newRecord && !round.recordShown && round.run > 1) { round.recordShown = true; lines.push(`🏆 New record: ${round.run}`); }
+    if (lines.length) celebrate(lines);
     if (res.levelUp) toast(`★ Level ${lvl.level}!`);
     hud();
+    counts();
   }
 
   async function flag(c) {
@@ -109,6 +129,7 @@ export function renderCards(root, sid, data) {
     const b = $("#flag", root);
     b.classList.toggle("on", !!res.state.flag);
     b.textContent = `⚑ ${res.state.flag ? "Marked" : "Mark"}`;
+    counts();
   }
 
   function next() {
@@ -119,11 +140,19 @@ export function renderCards(root, sid, data) {
 
   function finish(area) {
     const pct = Math.round((100 * round.right) / Math.max(1, round.right + round.wrong));
-    area.innerHTML = `<div class="card done"><h2>Round done</h2><div class="stats3"><div><b>${round.right}</b><span>right</span></div><div><b>${round.best}</b><span>best run</span></div><div><b>+${round.xp}</b><span>XP</span></div></div>
+    area.innerHTML = `<div class="card done"><h2>Round done</h2><div class="stats3"><div><b>${round.right}</b><span>right</span></div><div><b>${round.best}</b><span>best streak</span></div><div><b>+${round.xp}</b><span>XP</span></div></div>
       <p class="muted">${pct >= 90 ? "Outstanding." : pct >= 75 ? "Strong round." : pct >= 60 ? "Passing level. Keep going." : "The wrong pile is where the points are."}</p>
       <div class="row"><button id="again">New round</button>${filtered("wrong").length ? `<button class="ghost" id="wrongpile">Wrong pile (${filtered("wrong").length})</button>` : ""}</div></div>`;
     $("#again", area).onclick = start;
     if ($("#wrongpile", area)) $("#wrongpile", area).onclick = () => { pile = "wrong"; start(); };
+  }
+
+  function celebrate(lines) {
+    const el = document.createElement("div");
+    el.className = "celebrate";
+    el.innerHTML = lines.map((l) => `<div>${esc(l)}</div>`).join("");
+    document.body.append(el);
+    setTimeout(() => el.remove(), 2400);
   }
 
   function onKey(e) {

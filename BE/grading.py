@@ -1,7 +1,8 @@
 """Scoring (same rules as the exam-mock engine.js), grades, weak spots, mastery and gamification numbers."""
 from datetime import timedelta
 
-LEVELS = [0, 100, 250, 450, 700, 1000, 1400, 1900, 2500, 3200, 4000]
+FIRST_LEVEL_XP = 100
+CARD_STREAK_CAP = 20
 DEFAULT_LIMITS = [60, 75, 90]
 XP_PER_POINT = 5
 XP_FINISH = 20
@@ -88,12 +89,12 @@ def predicted(exam_rows, limits=None):
 
 
 def level(xp):
-    lvl = 0
-    while lvl + 1 < len(LEVELS) and xp >= LEVELS[lvl + 1]:
-        lvl += 1
-    low = LEVELS[lvl]
-    high = LEVELS[lvl + 1] if lvl + 1 < len(LEVELS) else low + 1000
-    return {"level": lvl + 1, "xp": xp, "from": low, "to": high}
+    """Each level needs more XP than the last: +50 per level up to 300, then +100 (100, 150, … 300, 400, 500 …)."""
+    lvl, low, gap = 1, 0, FIRST_LEVEL_XP
+    while xp >= low + gap:
+        lvl, low = lvl + 1, low + gap
+        gap += 50 if gap < 300 else 100
+    return {"level": lvl, "xp": xp, "from": low, "to": low + gap}
 
 
 def quiz_xp(got):
@@ -101,10 +102,10 @@ def quiz_xp(got):
 
 
 def card_xp(ok, run, was_wrong):
-    """Same formula as the flashcard engine: a growing bonus for runs, a bonus for fixing a wrong card."""
+    """+2 XP per card in the current streak, capped at CARD_STREAK_CAP, plus a bonus for fixing a wrong card."""
     if not ok:
         return 2
-    return 10 + min(max(run, 1) - 1, 10) * 2 + (5 if was_wrong else 0)
+    return 10 + min(max(run, 1) - 1, CARD_STREAK_CAP) * 2 + (5 if was_wrong else 0)
 
 
 def day_streak(days, today):
